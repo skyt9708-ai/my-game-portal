@@ -64,14 +64,36 @@
     white-space: nowrap;
   }
   .hud-btn {
-    background: #2b3044;
-    padding: 2px 5px;
-    border-radius: 4px;
-    border: 1px solid #f7d51d;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
+ background: #2b3044;
+ padding: 2px 5px;
+ border-radius: 4px;
+ border: 1px solid #f7d51d;
+ cursor: pointer;
+ white-space: nowrap;
+ flex-shrink: 0;
+ }
+ /* 🌟 5대 배지 실루엣 슬롯 */
+ .badge-slot {
+ display: inline-flex; align-items: center; justify-content: center;
+ font-size: 12px; cursor: pointer; transition: 0.2s;
+ }
+ .badge-slot.locked {
+ opacity: 0.25; filter: grayscale(1);
+ }
+ /* 🌟 상단 1줄 현재 임무 트래커 바 */
+ #story-tracker-bar {
+ position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
+ max-width: 92%; background: rgba(14, 18, 28, 0.88);
+ border: 1.5px solid #ffd166; border-radius: 14px;
+ padding: 3px 10px; font-size: 10px; color: #fffdf5;
+ display: none; align-items: center; gap: 5px;
+ z-index: 38; cursor: pointer; white-space: nowrap;
+ overflow: hidden; text-overflow: ellipsis;
+ box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+ }
+ #gbc-wrapper.in-battle-mode #story-tracker-bar {
+ display: none !important;
+ }
   #player-title, #badge-display, #hud-candy-box {
     white-space: nowrap;
     flex-shrink: 0;
@@ -1542,7 +1564,7 @@
   <div id="header-hud">
     <span id="player-title">🎒 TRAINER: -</span>
     <span id="rank-badge" class="hud-btn" style="border-color:#48cae4; color:#48cae4; cursor:pointer;" onclick="openRankModal()">🌱 비기너</span>
-    <span id="badge-display" style="font-size:12px; letter-spacing:2px; margin:0 2px;"></span>
+<span id="badge-display" onclick="openBadgeStatusModal()" title="5대 체육관 원정 현황 보기" style="font-size:12px; letter-spacing:1px; margin:0 2px; cursor:pointer;"></span>
     <span class="hud-btn" style="border-color:#a8dadc; color:#a8dadc; cursor:pointer;" onclick="toggleBagModal(false)">🎒 가방</span>
     <!-- 🌟 통합 만능 단말기 '포켓기어' 버튼 (한 번 더 누르면 닫힘) -->
     <span id="hud-pokegear-btn" class="hud-btn" style="border-color:#4cc9f0; color:#4cc9f0; font-weight:bold; cursor:pointer;" onclick="togglePokegear('dex')">📱 포켓기어<span id="quest-alert-dot" class="quest-notify-dot" style="display:none;"></span></span>
@@ -1568,9 +1590,10 @@
   <div id="tut-pointer-arrow">👆</div>
 
   <div id="canvas-container">
-    <canvas id="game-canvas"></canvas>
-    <div id="encounter-flash"></div>
-    <div id="map-title-banner">연두마을</div>
+ <canvas id="game-canvas"></canvas>
+ <div id="encounter-flash"></div>
+ <div id="map-title-banner">연두마을</div>
+ <div id="story-tracker-bar" onclick="openPokegear('quest')">📌 임무 불러오는 중...</div>
 
     <!-- 🌟 [개편] 만능 단말기 '포켓기어(Pokégear)' 통합 모달 -->
     <div id="pokegear-modal">
@@ -1765,9 +1788,9 @@
         <div class="oak-speech-wrap">
           <img src="오박사.png" alt="오키드 박사" class="oak-speech-avatar">
           <div class="oak-speech-bubble">
-            <b style="color:#d90429;">오키드 박사:</b><br>
-            "포켓몬 수학 월드에 온 걸 환영한다! 수학 문제를 풀어 포켓몬을 모으고 <b>4대 체육관 배지</b>를 모두 따는 것이 목표란다. 함께할 <b>첫 파트너 1마리</b>를 골라보거라!"
-          </div>
+ <b style="color:#d90429;">오키드 박사:</b><br>
+ "포켓몬 수학 월드에 온 걸 환영한다! 혼돈의 노이즈를 잠재우고 <b>5대 체육관 배지</b>(사막·화산·도시·호수·하늘)를 모두 따는 것이 목표란다. 함께할 <b>첫 파트너 1마리</b>를 골라보거라!"
+ </div>
         </div>
         
         <!-- 🌟 6종 스타팅 그리드 (이미지 2배 확대 96px, 사탕 진화 표시 제거) -->
@@ -5292,7 +5315,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
               updateHud();
               saveGameData();
               playRetroSound('ball');
-              showToast(`🟣 폭주하는 [${battleState.monster.name}]을(를) '그림자 상태'로 포획했습니다! (100보 걸은 후 정화 가능)`);
+              showToast(`🟣 노이즈에 잠식된 [${battleState.monster.name}]을(를) 긴급 구조했습니다! (100보 함께 걸어 진정시킨 후 정화 가능)`);
             } else {
               playRetroSound('wrong');
               showToast(`💨 앗! 야생의 ${battleState.monster.name}이(가) 도망쳐버렸다...`);
@@ -6056,10 +6079,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       if (activeNpc.type === 'gym') {
         const gym = resolveGymData(activeNpc);
         const isCleared = gym && currentUser.badges.includes(gym.badgeId);
-        const targetType = (gym && gym.badgeId === 'city') ? 'electric' : (gym ? gym.badgeId : '');
-        const myCatches = gym ? monsterPool.filter(m => isBaseMonsterCaught(m.id) && String(m.type).toLowerCase() === targetType) : [];
+        const reqCheck = gym ? checkGymChallengeRequirement(gym) : { ok: false };
 
-        if (gym && !isCleared && myCatches.length >= gym.reqCount) {
+        if (gym && !isCleared && reqCheck.ok) {
           launchGymBattle();
         } else {
           closeNpcDialog();
@@ -6120,42 +6142,72 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
   // =======================================================
   // 🌟 4대 수학자 체육관 관장 메타 (에이스 포켓몬과 스프라이트는 Monsters 시트에서 동적 로드)
   const GYM_LEADERS = {
-    'water': {
-      name: "관장 나이팅게일",
-      badgeId: "water",
-      badgeName: "💧 블루배지",
-      reqCount: 15,
-      desc: "기하학의 원론처럼 빈틈없는 논리력을 시험하겠다!"
-    },
-    'sky': {
-      name: "관장 유클리드",
-      badgeId: "sky",
-      badgeName: "🐉 스카이배지",
-      reqCount: 15,
-      desc: "창공을 가르는 바람과 별자리 속에서도 흔들리지 않는 냉철한 수리력을 보여다오!"
-    },
-    'volcano': {
-      name: "관장 피타고라스",
-      badgeId: "volcano",
-      badgeName: "🔥 진홍배지",
-      reqCount: 15,
-      desc: "만물은 수로 이루어져 있다! 뜨거운 수리적 열정을 증명해 보아라!"
-    },
-    'sand': {
-      name: "관장 오일러",
-      badgeId: "sand",
-      badgeName: "🏜️ 그린배지",
-      reqCount: 15,
-      desc: "고대 유적의 미궁과 한붓그리기의 비밀을 풀 실력을 시험해보마!"
-    },
-    'city': {
-      name: "관장 데카르트",
-      badgeId: "city",
-      badgeName: "⚡ 시티배지",
-      reqCount: 15,
-      desc: "좌표와 도형 속에 숨겨진 기하학적 질서를 꿰뚫어 보아라!"
-    }
-  };
+ 'sand': {
+ chapter: "1장",
+ mapLabel: "모래 사막",
+ typeKey: "sand",
+ name: "관장 오일러",
+ badgeId: "sand",
+ badgeName: "🏜️ 그린배지",
+ reqCount: 20,
+ reqLeg: 2,
+ reqUpgs: [{ lv: 1, count: 2 }],
+ req100k: 0,
+ desc: "고대 유적의 미궁과 한붓그리기의 비밀을 풀 실력을 시험해보마!"
+ },
+ 'volcano': {
+ chapter: "2장",
+ mapLabel: "홍련 화산",
+ typeKey: "volcano",
+ name: "관장 피타고라스",
+ badgeId: "volcano",
+ badgeName: "🔥 진홍배지",
+ reqCount: 24,
+ reqLeg: 4,
+ reqUpgs: [{ lv: 2, count: 2 }],
+ req100k: 0,
+ desc: "만물은 수로 이루어져 있다! 뜨거운 수리적 열정을 증명해 보아라!"
+ },
+ 'city': {
+ chapter: "3장",
+ mapLabel: "금빛 시티",
+ typeKey: "electric",
+ name: "관장 데카르트",
+ badgeId: "city",
+ badgeName: "⚡ 시티배지",
+ reqCount: 30,
+ reqLeg: 4,
+ reqUpgs: [{ lv: 3, count: 2 }],
+ req100k: 0,
+ desc: "좌표와 도형 속에 숨겨진 기하학적 질서를 꿰뚫어 보아라!"
+ },
+ 'water': {
+ chapter: "4장",
+ mapLabel: "분노의 호수",
+ typeKey: "water",
+ name: "관장 나이팅게일",
+ badgeId: "water",
+ badgeName: "💧 블루배지",
+ reqCount: 36,
+ reqLeg: 6,
+ reqUpgs: [{ lv: 3, count: 4 }],
+ req100k: 1,
+ desc: "자료와 수치를 꿰뚫는 날카로운 수리적 통찰력을 시험하겠다!"
+ },
+ 'sky': {
+ chapter: "5장",
+ mapLabel: "검은먹·용의신전",
+ typeKey: "sky",
+ name: "관장 유클리드",
+ badgeId: "sky",
+ badgeName: "🐉 스카이배지",
+ reqCount: 40,
+ reqLeg: 6,
+ reqUpgs: [{ lv: 4, count: 2 }, { lv: 3, count: 4 }],
+ req100k: 2,
+ desc: "기하학의 원론처럼 빈틈없는 논리로 창공의 결계를 넘어라!"
+ }
+ };
 
   // 🌟 Monsters 시트에서 해당 체육관 관장 에이스 포켓몬 조회 (tier='boss' 또는 map_id='gym_속성')
   function getGymBossMonsterFromSheet(badgeId) {
@@ -6206,11 +6258,62 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
 
   if (!baseGym) baseGym = GYM_LEADERS['sand'];
 
-  return {
-    ...baseGym,
-    bossMon: getGymBossMonsterFromSheet(baseGym.badgeId)
-  };
+ return {
+ ...baseGym,
+ bossMon: getGymBossMonsterFromSheet(baseGym.badgeId)
+ };
 }
+
+ // 🌟 2배 상향된 관장 도전 조건(해당 속성·해당 속성 전설·강화 마릿수·100,000번대) 통합 판정
+ function checkGymChallengeRequirement(gym) {
+ const inv = currentUser.inventory || {};
+ const upgrades = inv.upgrades || {};
+ const targetType = gym.typeKey || ((gym.badgeId === 'city') ? 'electric' : gym.badgeId);
+
+ // 1) 해당 속성 포켓몬 보유 수 (이로치 포함)
+ const typeCount = monsterPool.filter(m =>
+ isBaseMonsterCaught(m.id) && String(m.type || '').toLowerCase().trim() === targetType
+ ).length;
+
+ // 2) 해당 속성 전설 포켓몬 보유 수 (이로치 포함)
+ const typeLegCount = monsterPool.filter(m =>
+ isBaseMonsterCaught(m.id) &&
+ String(m.type || '').toLowerCase().trim() === targetType &&
+ String(m.tier || '').toLowerCase().trim() === 'legendary'
+ ).length;
+
+ // 3) 강화 조건 체크 (+N강 이상 보유 마릿수; 상위 강화도 포함 카운트)
+ const upgChecks = (gym.reqUpgs || []).map(req => {
+ const cur = (currentUser.captured_ids || []).filter(cid =>
+ (Number(upgrades[cid]) || 0) >= Number(req.lv)
+ ).length;
+ return { lv: req.lv, need: req.count, cur, ok: cur >= req.count };
+ });
+
+ // 4) 100,000번대 개체 보유 수
+ const count100k = (typeof get100kCapturedCount === 'function')
+ ? get100kCapturedCount(currentUser)
+ : (currentUser.captured_ids || []).filter(id => Number(id) >= 100000).length;
+ const need100k = Number(gym.req100k) || 0;
+
+ const missing = [];
+ if (typeCount < gym.reqCount) missing.push(`${targetType.toUpperCase()} ${typeCount}/${gym.reqCount}마리`);
+ if (typeLegCount < gym.reqLeg) missing.push(`${targetType.toUpperCase()} 전설 ${typeLegCount}/${gym.reqLeg}마리`);
+ upgChecks.forEach(u => {
+ if (!u.ok) missing.push(`+${u.lv}강 ${u.cur}/${u.need}마리`);
+ });
+ if (need100k > 0 && count100k < need100k) missing.push(`100,000번대 ${count100k}/${need100k}마리`);
+
+ return {
+ ok: missing.length === 0,
+ missing,
+ typeCount,
+ typeLegCount,
+ upgChecks,
+ count100k,
+ need100k
+ };
+ }
 
   // 체육관 관장 도전 자격 심사
   function challengeGymLeader(mapId) {
@@ -6227,12 +6330,11 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     }
 
     // 해당 속성 포켓몬 수집 마릿수 검사 (이로치 포함 · city 배지는 electric 타입 기준)
-    const targetType = (String(mapId).toLowerCase() === 'city') ? 'electric' : String(mapId).toLowerCase();
-    const myCatches = monsterPool.filter(m => isBaseMonsterCaught(m.id) && String(m.type).toLowerCase() === targetType);
-    if (myCatches.length < gym.reqCount) {
-      showToast(`⛔ 입장 불가! [${mapId.toUpperCase()}] 속성 포켓몬을 ${gym.reqCount}마리 이상 수집해야 합니다! (현재 ${myCatches.length}마리)`);
-      return;
-    }
+    const reqCheck = checkGymChallengeRequirement(gym);
+ if (!reqCheck.ok) {
+ showToast(`⛔ 입장 불가! 부족 조건: ${reqCheck.missing.join(' · ')}`);
+ return;
+ }
 
     // 관장전 발동
     startGymBossBattle(gym);
@@ -6517,13 +6619,19 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         quizBox.style.display = 'none';
         closeBtn.innerText = "대화 종료 (B)";
       } else {
-        const targetType = (gym.badgeId === 'city') ? 'electric' : gym.badgeId;
-        const myCatches = monsterPool.filter(m => isBaseMonsterCaught(m.id) && String(m.type).toLowerCase() === targetType);
-        if (myCatches.length < gym.reqCount) {
-          dialogBody.innerText = `${realDialog}\n\n⛔ 도전 조건: [${gym.badgeId.toUpperCase()}] 속성 포켓몬 ${gym.reqCount}마리 이상 포획 필요!\n(현재 보유: ${myCatches.length} / ${gym.reqCount}마리)`;
-          quizBox.style.display = 'none';
-          closeBtn.innerText = "수련하고 오겠습니다 (B)";
-        } else {
+        const reqCheck = checkGymChallengeRequirement(gym);
+ const upgSummary = (gym.reqUpgs || []).map(u => `+${u.lv}강 ${u.count}마리`).join(', ');
+ const k100Summary = gym.req100k > 0 ? `\n• 100,000번대: ${reqCheck.count100k}/${gym.req100k}마리` : '';
+ if (!reqCheck.ok) {
+ dialogBody.innerText =
+ `${realDialog}\n\n⛔ 도전 조건 미달:\n` +
+ `• 속성 수집: ${reqCheck.typeCount}/${gym.reqCount}마리\n` +
+ `• 해당 속성 전설: ${reqCheck.typeLegCount}/${gym.reqLeg}마리\n` +
+ `• 강화 조건(${upgSummary}): ${reqCheck.upgChecks.map(u => `+${u.lv}강 ${u.cur}/${u.need}`).join(' / ')}` +
+ `${k100Summary}`;
+ quizBox.style.display = 'none';
+ closeBtn.innerText = "수련하고 오겠습니다 (B)";
+ } else {
           dialogBody.innerText = `${realDialog}\n\n⚔️ 자격이 충분하군! 나와 공식 체육관 승부를 겨루겠는가?`;
           quizBox.style.display = 'flex';
           document.getElementById('npc-quiz-question').innerText = `🏆 에이스 포켓몬: ${gym.bossMon.name}`;
@@ -7005,6 +7113,8 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     const listElem = document.getElementById('rank-list-items');
     const myCountElem = document.getElementById('rank-my-count');
     if (!modal || !listElem) return;
+    const rankTitleEl = document.querySelector('#rank-modal .rank-title');
+    if (rankTitleEl) rankTitleEl.innerText = '🎖️ 트레이너 공식 칭호 안내';
 
     const myCount = (currentUser.captured_ids || []).length;
     const currentRank = getTrainerRank();
@@ -7043,67 +7153,66 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
   // =======================================================
   let currentIntroStep = 0;
   const INTRO_GUIDE_STEPS = [
-    {
-      step: 1,
-      title: "🏆 모험의 최종 목표",
-      speaker: "오키드 박사",
-      avatar: "prof_oak",
-      content: `
-        <div style="font-size:11.5px; margin-bottom:8px; color:#1d3557; font-weight:bold;">
-          "반갑다! 포켓몬 수학 리그에 온 것을 환영한다!"
-        </div>
-        <div style="background:#eef5fc; border-left:3px solid #3a86ff; padding:6px 8px; border-radius:4px; margin-bottom:6px;">
-          <b>🎯 최종 목표:</b> 대륙을 탐험하며 <b>4대 체육관 배지</b>를 모두 획득하고 <b>명예의 전당 챔피언</b>에 등극하세요!
-        </div>
-        <div style="display:flex; justify-content:space-between; background:#fff; border:1px solid #ddd; padding:5px; border-radius:4px; font-size:10px;">
-          <span>💧 블루배지</span>
-          <span>❄️ 아이스배지</span>
-          <span>🔥 진홍배지</span>
-          <span>🏜️ 그린배지</span>
-        </div>
-        <div style="font-size:10px; color:#6c757d; margin-top:5px;">
-          ※ 각 체육관은 해당 속성 포켓몬을 충분히 수집해야 도전 자격이 주어집니다!
-        </div>
-      `
-    },
-    {
-      step: 2,
-      title: "⚔️ 배틀과 포획 룰",
-      speaker: "선임 트레이너 레드",
-      avatar: "red",
-      content: `
-        <div style="background:#fff3cd; border-left:3px solid #ffb703; padding:5px 8px; border-radius:4px; margin-bottom:6px; color:#664d03;">
-          <b>💡 몬스터볼 던지기:</b> 수학 문제의 정답을 맞히면 체력이 깎이고 포획됩니다!
-        </div>
-        <ul style="padding-left:14px; margin:0; font-size:10.5px; line-height:1.6; color:#222;">
-          <li><b>일반 포켓몬:</b> 1문제만 맞히면 즉시 포획!</li>
-          <li><b>희귀 / 전설:</b> 2~3문제를 연속으로 맞춰야 포획 성공!</li>
-          <li><b>🔥 골든 피버:</b> 3연속 정답 시 20초간 <b>사탕 2배 + 희귀 출현 UP!</b></li>
-          <li><b>🍬 오답 제거:</b> 사탕 1개로 틀린 보기 1개를 지울 수 있어요.</li>
-        </ul>
-        <div style="font-size:9.5px; color:#d90429; margin-top:5px;">
-          ⚠️ 희귀·전설 포켓몬은 문제를 연속으로 틀리면 도망쳐 버리니 신중하게 푸세요!
-        </div>
-      `
-    },
-    {
-      step: 3,
-      title: "📖 도감 수집과 진화",
-      speaker: "오키드 박사",
-      avatar: "prof_oak",
-      content: `
-        <div style="background:#e8f5e9; border-left:3px solid #2a9d8f; padding:5px 8px; border-radius:4px; margin-bottom:6px; color:#1b4332;">
-          <b>🍬 사탕 모으기:</b> 이미 잡은 포켓몬도 1문제로 잡히며 사탕을 줍니다!
-        <ul style="padding-left:14px; margin:0; font-size:10.5px; line-height:1.6; color:#222;">
-          <li><b>✨ 도감 진화:</b> 모은 사탕을 소모해 더 강력한 포켓몬으로 진화!</li>
-          <li><b>🎖️ 17단계 칭호:</b> 10마리 단위로 새로운 공식 칭호 획득!<br>
-            <span style="font-size:9px; color:#457b9d;">(🌱비기너 → 🌟루키(10) → 🚀프론티어(20) → 🧭모험가(30)...)</span>
-          </li>
-          <li><b>👑 지역별 소도감:</b> 지형별 10마리 달성 시 도감에 황금 왕관 수여!</li>
-          <li><b>🏆 실시간 전당:</b> 배지, 도감 등록 수, 사탕 점수로 학급 랭킹 겨루기!</li>
-        </ul>
-      `
-    },
+ {
+ step: 1,
+ title: "🏆 모험의 최종 목표",
+ speaker: "오키드 박사",
+ avatar: "prof_oak",
+ content: `
+ <div style="font-size:11.5px; margin-bottom:8px; color:#1d3557; font-weight:bold;">
+ "반갑다! 혼돈의 노이즈를 잠재울 특수 조사대에 온 걸 환영한다!"
+ </div>
+ <div style="background:#eef5fc; border-left:3px solid #3a86ff; padding:6px 8px; border-radius:4px; margin-bottom:6px;">
+ <b>🎯 최종 목표:</b> <b>사막 → 화산 → 도시 → 호수 → 하늘</b> 순서로 <b>5대 체육관 배지</b>를 모두 모으고 챔피언에 등극하세요!
+ </div>
+ <div style="display:flex; justify-content:space-between; background:#fff; border:1px solid #ddd; padding:5px 4px; border-radius:4px; font-size:9.5px;">
+ <span>🏜️ 그린</span>
+ <span>🔥 진홍</span>
+ <span>⚡ 시티</span>
+ <span>💧 블루</span>
+ <span>🐉 스카이</span>
+ </div>
+ <div style="font-size:10px; color:#6c757d; margin-top:5px;">
+ ※ 상단 배지 아이콘을 누르면 대륙별 속성·전설·강화·10만번대 조건을 볼 수 있습니다!
+ </div>
+ `
+ },
+ {
+ step: 2,
+ title: "⚔️ 배틀과 포획 룰",
+ speaker: "선임 트레이너 레드",
+ avatar: "red",
+ content: `
+ <div style="background:#fff3cd; border-left:3px solid #ffb703; padding:5px 8px; border-radius:4px; margin-bottom:6px; color:#664d03;">
+ <b>💡 수리 진정:</b> 수학 문제의 정답을 맞히면 폭주하는 포켓몬이 진정되어 포획됩니다!
+ </div>
+ <ul style="padding-left:14px; margin:0; font-size:10.5px; line-height:1.6; color:#222;">
+ <li><b>일반 / 희귀 / 전설:</b> 등급에 따라 1~3문제를 맞히면 포획 성공!</li>
+ <li><b>🔥 골든 피버:</b> 3연속 정답 시 <b>사탕 보너스 + 희귀·전설 출현 UP!</b></li>
+ <li><b>🍬 오답 제거:</b> 사탕 2~5개로 틀린 보기 1개를 지울 수 있어요.</li>
+ </ul>
+ <div style="font-size:9.5px; color:#7209b7; margin-top:5px;">
+ 🟣 희귀·전설 배틀에서 실수하면 <b>그림자 상태</b>로 포획되며, 100보 이동 후 정화할 수 있어요!
+ </div>
+ `
+ },
+ {
+ step: 3,
+ title: "📖 도감 수집과 진화",
+ speaker: "오키드 박사",
+ avatar: "prof_oak",
+ content: `
+ <div style="background:#e8f5e9; border-left:3px solid #2a9d8f; padding:5px 8px; border-radius:4px; margin-bottom:6px; color:#1b4332;">
+ <b>🍬 사탕 모으기:</b> 이미 잡은 포켓몬도 다시 잡아 사탕을 모을 수 있습니다!
+ </div>
+ <ul style="padding-left:14px; margin:0; font-size:10.5px; line-height:1.6; color:#222;">
+ <li><b>✨ 도감 진화:</b> 사탕과 파트너 동행 문제 수를 채워 다음 단계로 진화!</li>
+ <li><b>🎖️ 29단계 칭호:</b> 포획 마릿수에 따라 비기너부터 그랜드 챔피언까지 승급!</li>
+ <li><b>📋 연구 미션:</b> 상단 임무 바 또는 [📱 포켓기어 → 📋 미션]을 따라 모험하세요!</li>
+ <li><b>🏆 실시간 전당:</b> 배지·도감·강화·사탕 점수로 학급 명예의 전당 경쟁!</li>
+ </ul>
+ `
+ },
     {
       step: 4,
       title: "🎒 상점과 가방 아이템",
@@ -7800,8 +7909,25 @@ const qList = Array.isArray(u.cleared_quests) ? u.cleared_quests : [];
 
  // 5. 🌟 전체 순위는 Top 10까지 공개 + 10만번대 수집 칭호 반영!
  rankingList.innerHTML = '';
- const badgeIcons = { water: "💧", city: "⚡", sky: "🐉", volcano: "🔥", sand: "🏜️" };
- const top10 = sorted.slice(0, 10);
+ // 🌟 1. 확정된 공략 순서(사막 → 화산 → 도시 → 호수 → 하늘)대로 빈 배지 실루엣 포함 5칸 상시 표시
+  const ORDERED_BADGES = [
+    { id: 'sand', icon: '🏜️', name: '그린배지' },
+    { id: 'volcano', icon: '🔥', name: '진홍배지' },
+    { id: 'city', icon: '⚡', name: '시티배지' },
+    { id: 'water', icon: '💧', name: '블루배지' },
+    { id: 'sky', icon: '🐉', name: '스카이배지' }
+  ];
+  const badgeEl = document.getElementById('badge-display');
+  if (badgeEl) {
+    badgeEl.innerHTML = ORDERED_BADGES.map(b => {
+      const hasIt = Array.isArray(currentUser.badges) && currentUser.badges.includes(b.id);
+      return `<span class="badge-slot ${hasIt ? '' : 'locked'}" title="${b.name}${hasIt ? '(획득)' : '(미획득)'}">${b.icon}</span>`;
+    }).join('');
+  }
+  // 🌟 2. 상단 1줄 현재 임무 트래커 갱신
+  if (typeof updateStoryTrackerBar === 'function') {
+    updateStoryTrackerBar();
+  }
 
  top10.forEach((user, idx) => {
  const rankNum = idx + 1;
@@ -7907,8 +8033,8 @@ const qList = Array.isArray(u.cleared_quests) ? u.cleared_quests : [];
         `;
       } else {
         myGoalText.innerHTML = `
-          • 축하합니다! 최고 등급 <b>[👑 포켓몬 마스터]</b>에 도달했습니다!<br>
-          • 4대 체육관 배지를 완성하여 명예의 전당 챔피언에 도전해보세요!
+          • 축하합니다! 최고 등급 <b>[👑 만물의 그랜드 챔피언]</b>에 도달했습니다!<br>
+          • 5대 체육관 배지를 완성하여 명예의 전당 챔피언에 도전해보세요!
         `;
       }
     }
@@ -8623,16 +8749,16 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
       activePurifyQuestion = null;
       purifyPairedOpts = [];
       box.innerHTML = `
-        ${heatmapHtml}
-        <div class="pg-quiz-card" style="text-align:center; margin-top:4px;">
-          <div style="font-size:22px;">✨</div>
-          <div style="font-size:12px; font-weight:bold; color:#2a9d8f;">정화가 필요한 그림자 포켓몬이 없습니다!</div>
-          <div style="font-size:10px; color:#555; line-height:1.45;">
-            희귀·전설 포켓몬 배틀에서 실수해 그림자 상태로 포획된 포켓몬이 생기면,<br>
-            이곳에서 복습 문제를 풀어 <b>3성(★★★)</b>으로 정화할 수 있습니다.
-          </div>
-        </div>
-      `;
+ ${heatmapHtml}
+ <div class="pg-quiz-card" style="text-align:center; margin-top:4px;">
+ <div style="font-size:22px;">🛡️✨</div>
+ <div style="font-size:12px; font-weight:bold; color:#2a9d8f;">현재 모든 구조 포켓몬이 평온한 상태입니다!</div>
+ <div style="font-size:10px; color:#555; line-height:1.5;">
+ 혼돈의 노이즈에 잠식된 <b>그림자 포켓몬</b>을 긴급 구조하면 이곳에 등록됩니다.<br>
+ 100보 함께 걸어 마음을 진정시킨 뒤 정화하면 <b>3성(★★★) 승급 + 강화·진화 사탕 20% 영구 할인</b> 혜택을 얻습니다!
+ </div>
+ </div>
+ `;
       return;
     }
 
@@ -8675,11 +8801,11 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
         ${selectorHtml}
         <div class="pg-quiz-card" style="text-align:center;">
           <img src="${monSprite}" style="width:64px; height:64px; margin:0 auto; image-rendering:pixelated; filter:invert(0.85) hue-rotate(240deg);">
-          <div style="font-size:13px; font-weight:bold; color:#7209b7;">🟣 [${monName}] 그림자 진정 중...</div>
-          <div style="font-size:10.5px; color:#444; line-height:1.5;">
-            포획 직후 폭주하는 그림자 기운을 가라앉히기 위해<br>
-            필드를 <b>100보</b> 걸은 뒤에 약점 복습 정화를 진행할 수 있습니다!
-          </div>
+          <div style="font-size:13px; font-weight:bold; color:#7209b7;">🟣 [${monName}] 구조 후 마음 안정화 중...</div>
+ <div style="font-size:10.5px; color:#444; line-height:1.5;">
+ 혼돈 파동에 고통받는 [${monName}]이(가) 안정을 되찾으려면<br>
+ 필드를 함께 <b>100보</b> 걸으며 유대감을 쌓아야 합니다!
+ </div>
           <div style="width:100%; background:#e9ecef; border:1.5px solid #333; border-radius:6px; height:14px; overflow:hidden; margin:4px 0;">
             <div style="width:${pct}%; height:100%; background:linear-gradient(90deg, #7209b7, #b5179e); transition:width 0.3s;"></div>
           </div>
@@ -8705,8 +8831,8 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
         <div style="display:flex; align-items:center; gap:10px; border-bottom:2px dashed #ddd; padding-bottom:6px;">
           <img src="${monSprite}" style="width:48px; height:48px; image-rendering:pixelated; filter:invert(0.85) hue-rotate(240deg);">
           <div>
-            <div style="font-size:12px; font-weight:bold; color:#7209b7;">✨ [${monName}] 그림자 정화 ${topicBadge}</div>
-            <div style="font-size:9.5px; color:#2a9d8f; font-weight:bold;">성공 시 ★★★ 승급 + 진화·강화 사탕 20% 영구 할인!</div>
+            <div style="font-size:12px; font-weight:bold; color:#7209b7;">✨ [${monName}] 수리 공명 구출·정화 ${topicBadge}</div>
+ <div style="font-size:9.5px; color:#2a9d8f; font-weight:bold;">정화 완료 시 ★★★ 승급 + 관장 대비 강화 사탕 20% 영구 할인!</div>
           </div>
         </div>
         <div style="font-size:11.5px; line-height:1.55; color:#111;">
@@ -8757,7 +8883,7 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
       renderDexList();
       saveGameData();
       renderPokegearPurify();
-      showToast("✨ 정화 성공! 3성(★★★) 승급 및 진화·강화 사탕 20% 영구 할인이 적용되었습니다!");
+      showToast("✨ 구출·정화 성공! 빛을 되찾아 3성(★★★) 승급 및 강화·진화 사탕 20% 영구 할인이 적용되었습니다!");
     } else {
       isPgPurifyLocked = true;
       playRetroSound('wrong');
@@ -9329,11 +9455,26 @@ function startAdventure() {
     updateShadowBadgeCount();
 
     // 🌟 상단 HUD에 획득한 배지 이모지 나열 (💧, ⚡, 🐉, 🔥, 🏜️)
-    const badgeElem = document.getElementById('badge-display');
-    if (badgeElem) {
-      const badgeIcons = { water: "💧", snow: "❄️", city: "⚡", sky: "🐉", volcano: "🔥", sand: "🏜️" };
-      badgeElem.innerHTML = (currentUser.badges || []).map(b => badgeIcons[b] || "🏅").join(" ");
-    }
+// 🌟 1. 확정된 공략 순서(사막 → 화산 → 도시 → 호수 → 하늘)대로 빈 배지 실루엣 포함 5칸 상시 표시
+  const ORDERED_BADGES = [
+    { id: 'sand', icon: '🏜️', name: '그린배지' },
+    { id: 'volcano', icon: '🔥', name: '진홍배지' },
+    { id: 'city', icon: '⚡', name: '시티배지' },
+    { id: 'water', icon: '💧', name: '블루배지' },
+    { id: 'sky', icon: '🐉', name: '스카이배지' }
+  ];
+  const badgeEl = document.getElementById('badge-display');
+  if (badgeEl) {
+    badgeEl.innerHTML = ORDERED_BADGES.map(b => {
+      const hasIt = Array.isArray(currentUser.badges) && currentUser.badges.includes(b.id);
+      return `<span class="badge-slot ${hasIt ? '' : 'locked'}" title="${b.name}${hasIt ? '(획득)' : '(미획득)'}">${b.icon}</span>`;
+    }).join('');
+  }
+  // 🌟 2. 상단 1줄 임무 트래커 갱신 호출
+  // 🌟 2. 상단 1줄 현재 임무 트래커 갱신 호출
+  if (typeof updateStoryTrackerBar === 'function') {
+    updateStoryTrackerBar();
+  }
 
     const rank = getTrainerRank();
     const badge = document.getElementById('rank-badge');
@@ -9342,6 +9483,86 @@ function startAdventure() {
     badge.style.color = rank.color;
 
     if (typeof syncBattleBuffBadges === 'function') syncBattleBuffBadges();
+  }
+
+// 🌟 [1번·2번 기능 통합] 5대 체육관 공명 게이지 로드맵 (속성·전설·강화·100k 시각화)
+  function openBadgeStatusModal() {
+    const orderedIds = ['sand', 'volcano', 'city', 'water', 'sky'];
+
+    const rows = orderedIds.map(bId => {
+      const gymMeta = GYM_LEADERS[bId];
+      const cleared = Array.isArray(currentUser.badges) && currentUser.badges.includes(bId);
+      const chk = checkGymChallengeRequirement(gymMeta);
+
+      const pct = cleared ? 100 : Math.min(100, Math.round((chk.typeCount / Math.max(1, gymMeta.reqCount)) * 100));
+      const barColor = cleared ? '#06d6a0' : (chk.ok ? '#ffd166' : '#4cc9f0');
+      const chipStyle = (ok) => `padding:1px 5px; border-radius:3px; font-size:8.5px; font-weight:bold; background:${ok ? '#1b4332' : '#2b1820'}; color:${ok ? '#80ed99' : '#ffccd5'}; border:1px solid ${ok ? '#2d6a4f' : '#800f2f'};`;
+
+      const typeChip = `<span style="${chipStyle(chk.typeCount >= gymMeta.reqCount)}">속성 ${chk.typeCount}/${gymMeta.reqCount}</span>`;
+      const legChip = `<span style="${chipStyle(chk.typeLegCount >= gymMeta.reqLeg)}">★전설 ${chk.typeLegCount}/${gymMeta.reqLeg}</span>`;
+      const upgChips = chk.upgChecks.map(u => `<span style="${chipStyle(u.ok)}">+${u.lv}강 ${u.cur}/${u.need}</span>`).join(' ');
+      const k100Chip = chk.need100k > 0
+        ? `<span style="${chipStyle(chk.count100k >= chk.need100k)}">👑10만번대 ${chk.count100k}/${chk.need100k}</span>`
+        : '';
+
+      const badgeStateText = cleared
+        ? `<span style="color:#06d6a0; font-weight:bold;">✅ 결계 정복</span>`
+        : (chk.ok
+          ? `<span style="color:#ffd166; font-weight:bold;">⚔️ 도전 가능!</span>`
+          : `<span style="color:#adb5bd; font-size:9px;">공명 ${pct}%</span>`);
+
+      return `
+        <div style="display:flex; flex-direction:column; gap:4px; padding:7px 9px; background:#1c2333; border:1.5px solid ${cleared ? '#06d6a0' : (chk.ok ? '#ffd166' : '#2e3852')}; border-radius:6px; font-size:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div><b style="color:#ffd166;">[${gymMeta.chapter}] ${gymMeta.mapLabel}</b> · <span style="color:#e0e6ed;">${gymMeta.badgeName} (${gymMeta.name})</span></div>
+            <div>${badgeStateText}</div>
+          </div>
+          <div style="width:100%; height:6px; background:#0f121a; border:1px solid #2e3852; border-radius:3px; overflow:hidden;">
+            <div style="width:${pct}%; height:100%; background:${barColor}; transition:width 0.3s ease;"></div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:3px; margin-top:1px;">
+            ${typeChip} ${legChip} ${upgChips} ${k100Chip}
+          </div>
+        </div>`;
+    }).join('');
+
+    const rankTitleEl = document.querySelector('#rank-modal .rank-title');
+    const rankCountEl = document.getElementById('rank-my-count');
+    const rankListEl = document.getElementById('rank-list-items');
+    if (rankTitleEl) rankTitleEl.innerText = '🏅 5대 체육관 공명 & 도전 조건';
+    if (rankCountEl) rankCountEl.innerText = `배지: ${(currentUser.badges || []).length}/5개`;
+    if (rankListEl) {
+      rankListEl.innerHTML = `<div style="font-size:9.5px; color:#a8dadc; margin-bottom:2px;">초록색 조건을 모두 채우면 해당 대륙 관장과의 결계가 열립니다!</div>` + rows;
+    }
+    const modal = document.getElementById('rank-modal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  // 🌟 상단 1줄 현재 임무 트래커 자동 갱신
+  function updateStoryTrackerBar() {
+    const bar = document.getElementById('story-tracker-bar');
+    if (!bar || !currentUser.student_id || !Array.isArray(questPool) || questPool.length === 0) return;
+
+    const claimed = Array.isArray(currentUser.cleared_quests) ? currentUser.cleared_quests.map(String) : [];
+    const unClaimed = questPool.filter(q => !claimed.includes(String(q.quest_id)));
+    if (unClaimed.length === 0) {
+      bar.style.display = 'inline-flex';
+      bar.innerHTML = `👑 <b>모든 스토리 미션 완료!</b> 명예의 전당과 배틀타워에 도전하세요!`;
+      return;
+    }
+
+    const minStep = Math.min(...unClaimed.map(q => Number(q.step) || 1));
+    const stepQuests = unClaimed.filter(q => (Number(q.step) || 1) === minStep);
+    const targetQ = stepQuests[0];
+
+    let progText = '';
+    if (typeof evaluateQuest === 'function') {
+      const res = evaluateQuest(targetQ);
+      progText = res.done ? ` <b style="color:#06d6a0;">[🎁 보상 수령 가능!]</b>` : ` <span style="color:#ffd166;">(${res.current}/${res.target})</span>`;
+    }
+
+    bar.style.display = 'inline-flex';
+    bar.innerHTML = `📌 <b>${targetQ.title}</b>${progText}`;
   }
 
   function showToast(msg) {
@@ -10320,9 +10541,91 @@ function evaluateQuest(q) {
     curVal = calculateLeagueScore(currentUser.badges, (currentUser.captured_ids || []).length, currentUser.candy_count, upgPointSum);
   }
 
+  const secretEval = evaluateSecretQuestTarget(q);
+  if (secretEval.handled) {
+    const isClaimed = Array.isArray(currentUser.cleared_quests)
+      && currentUser.cleared_quests.map(String).includes(String(q.quest_id));
+    return {
+      curVal: Math.min(secretEval.maxVal, secretEval.curVal),
+      maxVal: secretEval.maxVal,
+      isCompleted: secretEval.isCompleted,
+      isClaimed
+    };
+  }
   const isCompleted = curVal >= maxVal;
   return { curVal: Math.min(curVal, maxVal), maxVal, isCompleted, isClaimed };
 }
+// 🌟 퀘스트 구분 헬퍼: 'q_s_' 비밀 / 'q_n_' 일반 / 그 외 메인 스토리
+function getQuestCategory(q) {
+  const qid = String((q && q.quest_id) || '').trim().toLowerCase();
+  if (qid.startsWith('q_s_') || qid.startsWith('secret_')) return 'secret';
+  if (qid.startsWith('q_n_') || qid.startsWith('normal_')) return 'normal';
+  return 'main';
+}
+
+// 🌟 거대 포켓몬(10000+) 중 이로치 변색 개체 수 계산
+function getGiantShinyCount() {
+  const inv = currentUser.inventory || {};
+  const gShinies = inv.giant_shinies || {};
+  const captured = Array.isArray(currentUser.captured_ids) ? currentUser.captured_ids.map(Number) : [];
+  const matchedIds = new Set();
+
+  Object.keys(gShinies).forEach(k => {
+    const gId = Number(k);
+    if (Number(gShinies[k]) > 0 && captured.includes(gId)) {
+      matchedIds.add(gId);
+    }
+  });
+
+  captured.forEach(cid => {
+    if (cid >= 10000) {
+      const dec = Math.round((cid - Math.floor(cid)) * 10);
+      if (dec > 0) matchedIds.add(Math.floor(cid));
+    }
+  });
+
+  return matchedIds.size;
+}
+
+// 🌟 비밀 퀘스트 전용 조건(catch_100k, giant_shiny) 평가
+function evaluateSecretQuestTarget(q) {
+  const tType = String((q && q.target_type) || '').trim().toLowerCase();
+  const targetVal = Math.max(1, Number(q && q.target_val) || 1);
+
+  if (tType === 'catch_100k') {
+    const cur = (typeof get100kCapturedCount === 'function')
+      ? get100kCapturedCount(currentUser)
+      : (currentUser.captured_ids || []).filter(id => Number(id) >= 100000).length;
+    return { curVal: cur, maxVal: targetVal, isCompleted: cur >= targetVal, handled: true };
+  }
+
+  if (tType === 'giant_shiny') {
+    const cur = getGiantShinyCount();
+    return { curVal: cur, maxVal: targetVal, isCompleted: cur >= targetVal, handled: true };
+  }
+
+  return { handled: false };
+}
+
+// 🌟 단계별 오키드 박사 스토리 브리핑 대사 (사막 → 화산 → 도시 → 호수 → 하늘)
+const STEP_STORY_BRIEFINGS = {
+  1: "큰일이구나! 정체 모를 '혼돈의 노이즈' 때문에 포켓몬들이 폭주하고 있어. 먼저 연두마을 풀숲에서 첫 포켓몬을 진정시키거라!",
+  2: "잘해냈구나! 스캐너가 [1장·모래 사막]의 고대 유적에서 첫 번째 이상 파동을 포착했다. 사막 포탈로 출동해 조사를 시작하거라!",
+  3: "유적의 단서가 드러나고 있다! 관장 오일러에게 도전할 사막 공명과 전설·강화 조건을 채워보거라!",
+  4: "사막 공명이 완성되었다! 유적의 수호자 관장 오일러를 꺾고 첫 번째 🏜️ 그린배지를 손에 넣으렴!",
+  5: "그린배지 획득을 축하한다! 이번엔 노이즈가 지열을 자극해 [2장·홍련 화산]이 폭주하고 있어. 불꽃 포켓몬을 진정시키거라!",
+  6: "화산의 열기가 거세지고 있구나! 포켓몬을 진화·강화해 관장 피타고라스에게 도전할 준비를 갖추거라!",
+  7: "화산 공명이 최고조에 달했다! 관장 피타고라스를 꺾고 두 번째 🔥 진홍배지를 쟁취하거라!",
+  8: "진홍배지까지 얻었구나! 쫓겨난 노이즈가 [3장·금빛 시티]의 전파탑으로 숨어들었다. 도시로 이동해 전기 포켓몬을 조사하거라!",
+  9: "전파탑의 노이즈 발신지가 좁혀졌다! 파트너를 더욱 성장시켜 관장 데카르트와의 승부를 준비하렴!",
+  10: "도시의 전력망을 복구할 때다! 관장 데카르트를 꺾고 세 번째 ⚡ 시티배지를 획득하거라!",
+  11: "세 번째 배지 축하한다! 이제 노이즈가 [4장·분노의 호수]로 몰려들어 호수가 폭주하고 있어. 물 포켓몬을 안정시키거라!",
+  12: "호수의 흐름이 서서히 진정되고 있다! 마지막 공명과 특수 개체 조건을 채워 관장 나이팅게일에게 도전하거라!",
+  13: "호수 공명 완성! 관장 나이팅게일을 꺾고 네 번째 💧 블루배지를 손에 넣으렴!",
+  14: "드디어 마지막 관문 [5장·검은먹 시티·용의 신전]이다! 하늘의 결계를 열기 위해 비행·드래곤·페어리 포켓몬을 모으거라!",
+  15: "모든 대륙의 공명이 하나로 모였다! 최후의 수호자 관장 유클리드를 꺾고 5대 배지 챔피언에 등극하거라!"
+};
+
 // 4. 미션 UI 렌더링
 function renderQuestUI() {
   const container = document.getElementById('quest-list-container');
@@ -10332,7 +10635,29 @@ function renderQuestUI() {
   const curStep = getQuestCurrentStep();
   if (titleElem) titleElem.innerText = `📋 오키드 리서치 [${curStep}단계]`;
 
-  let stepQuests = questPool.filter(q => (Number(q.step) || 1) === curStep);
+const claimedSet = new Set((currentUser.cleared_quests || []).map(String));
+
+  // 1) 메인 퀘스트: 현재 curStep 미션
+  const mainQuests = (questPool || []).filter(q =>
+    getQuestCategory(q) === 'main' && (Number(q.step) || 1) === curStep
+  );
+
+  // 2) 일반 퀘스트: 메인과 별도로 아직 수령하지 않은 미션 노출
+  const normalQuests = (questPool || []).filter(q =>
+    getQuestCategory(q) === 'normal' && !claimedSet.has(String(q.quest_id))
+  );
+
+  // 3) 비밀 퀘스트: 달성(isCompleted)되었거나 이미 수령(isClaimed)한 경우에만 목록에 공개
+  const unlockedSecretQuests = (questPool || []).filter(q => {
+    if (getQuestCategory(q) !== 'secret') return false;
+    if (claimedSet.has(String(q.quest_id))) return true;
+    if (typeof evaluateQuest === 'function') {
+      return !!evaluateQuest(q).isCompleted;
+    }
+    return false;
+  });
+
+  let stepQuests = [...mainQuests, ...normalQuests, ...unlockedSecretQuests];
 
   // 시트 Quests 탭이 비어있을 때 작동하는 안전 기본 미션 풀
   if (stepQuests.length === 0) {
@@ -10343,6 +10668,19 @@ function renderQuestUI() {
   }
 
   container.innerHTML = '';
+
+  // 🌟 오키드 박사 단계별 스토리 브리핑 박스 상단 고정 출력
+  const storyMsg = STEP_STORY_BRIEFINGS[curStep] || "모든 원정 임무를 완수했구나! 명예의 전당과 배틀타워에서 최강의 트레이너로 거듭나거라!";
+  const briefingBox = document.createElement('div');
+  briefingBox.style.cssText = 'display:flex; align-items:center; gap:8px; background:#fffdf5; color:#111; border:2px solid #ffd166; border-radius:6px; padding:7px 9px; margin-bottom:2px;';
+  briefingBox.innerHTML = `
+    <img src="오박사.png" alt="오키드 박사" style="width:42px; height:42px; object-fit:contain; image-rendering:pixelated; flex-shrink:0;">
+    <div style="font-size:10px; line-height:1.45;">
+      <b style="color:#d90429;">🎓 오키드 박사의 통신 (${curStep}단계)</b><br>
+      "${storyMsg}"
+    </div>
+  `;
+  container.appendChild(briefingBox);
   stepQuests.forEach(q => {
     const { curVal, maxVal, isCompleted, isClaimed } = evaluateQuest(q);
     const pct = Math.min(100, Math.round((curVal / maxVal) * 100));
@@ -10362,9 +10700,15 @@ function renderQuestUI() {
 
     const item = document.createElement('div');
     item.className = cardClass;
+    const qCat = (typeof getQuestCategory === 'function') ? getQuestCategory(q) : 'main';
+    const catBadge = qCat === 'secret'
+      ? `<span style="background:#7209b7; color:#ffd166; padding:1px 5px; border-radius:3px; font-size:8.5px; margin-right:4px;">🕵️ 비밀</span>`
+      : (qCat === 'normal'
+        ? `<span style="background:#1d3557; color:#90e0ef; padding:1px 5px; border-radius:3px; font-size:8.5px; margin-right:4px;">📌 일반</span>`
+        : `<span style="background:#d90429; color:#fff; padding:1px 5px; border-radius:3px; font-size:8.5px; margin-right:4px;">★ 메인</span>`);
     item.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:11px; font-weight:bold; color:#fff;">${q.title || '미션'}</span>
+        <span style="font-size:11px; font-weight:bold; color:#fff;">${catBadge}${q.title || '미션'}</span>
         <span style="font-size:9px; color:#ffd166; font-weight:bold;">보상: ${q.reward_type === 'item' ? '🎒 아이템' : `🍬 사탕 +${q.reward_val}`}</span>
       </div>
       <div style="font-size:9.5px; color:#a8b2d1; line-height:1.3;">${q.desc || ''}</div>
