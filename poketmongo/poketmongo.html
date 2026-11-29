@@ -3922,12 +3922,18 @@ const WALK_SPEED = 0.007;
     return { qid, sub_topic: subTopic, desc, opts, ans, hint };
   }
   // 🌟 [공용] map_id(예: sky_city, dragon, snow_volcano)와 biome(예: sky, snow)을 모두 매칭하는 문제 풀 추출기
-  function getBattlePoolByZone(primaryZone, secondaryZone) {
-    if (!Array.isArray(battlePool) || battlePool.length === 0) return [];
-    const getRowZone = (b) => String(b.zone || b.zone_tag || "").toLowerCase().trim();
+ function getBattlePoolByZone(primaryZone, secondaryZone) {
+ if (!Array.isArray(battlePool) || battlePool.length === 0) return [];
+ const getRowZone = (b) => String(b.zone || b.zone_tag || "").toLowerCase().trim();
 
-    const z1 = String(primaryZone || "").toLowerCase().trim();
-    const z2 = String(secondaryZone || "").toLowerCase().trim();
+ const forcedZone = String((currentUser && currentUser.inventory && currentUser.inventory.forced_question_zone) || "").toLowerCase().trim();
+ if (forcedZone && forcedZone !== "all" && forcedZone !== "none") {
+ const forcedPool = battlePool.filter(b => getRowZone(b) === forcedZone);
+ if (forcedPool.length > 0) return forcedPool;
+ }
+
+ const z1 = String(primaryZone || "").toLowerCase().trim();
+ const z2 = String(secondaryZone || "").toLowerCase().trim();
 
     // 1순위: 현재 맵 ID(예: sky_city)와 정확히 일치하는 전용 문제
     if (z1) {
@@ -6076,18 +6082,18 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         return;
       }
       // 체육관 관장인 경우 승부 시작 또는 대화 종료
-      if (activeNpc.type === 'gym') {
-        const gym = resolveGymData(activeNpc);
-        const isCleared = gym && currentUser.badges.includes(gym.badgeId);
-        const reqCheck = gym ? checkGymChallengeRequirement(gym) : { ok: false };
+ if (activeNpc.type === 'gym') {
+ const gym = resolveGymData(activeNpc);
+ const isCleared = gym && currentUser.badges.includes(gym.badgeId);
+ const reqCheck = gym ? checkGymChallengeRequirement(gym) : { ok: false };
 
-        if (gym && !isCleared && reqCheck.ok) {
-          launchGymBattle();
-        } else {
-          closeNpcDialog();
-        }
-        return;
-      }
+ if (gym && !isCleared && reqCheck.ok) {
+ launchGymBattle();
+ } else {
+ closeNpcDialog();
+ }
+ return;
+ }
       // 🌟 [추가] 일반 안내(guide), 보물상자(item/chest), 클리어 완료 대화는 A버튼으로도 닫기
       closeNpcDialog();
       return;
@@ -6390,7 +6396,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     battleState.monster = gym.bossMon;
 
     // 🌟 파트너 보너스 계산 (+5강 파트너 보유 시 관장전 체력 1칸 선제 타격!)
-    const pBonus = getPartnerBattleBonus(gym.badgeId);
+ const pBonus = getPartnerBattleBonus(gym.typeKey || gym.badgeId);
     battleState.partnerBonus = pBonus;
     battleState.comboShieldUsed = false;
 
@@ -7854,19 +7860,25 @@ const qList = Array.isArray(u.cleared_quests) ? u.cleared_quests : [];
         || (String(u.student_id) === String(currentUser.student_id) ? currentUser.partner_id : null);
 
       const reqBadges = ['water', 'city', 'sky', 'volcano', 'sand'];
-      return {
-        id: String(u.student_id || ''),
-        name: String(u.student_name || '트레이너'),
-        badges: bList,
-        capturedCount: cCount,
-        candyCount: candy,
-        questCount: qList.length,
-        score: score,
-        isChampion: reqBadges.every(b => bList.includes(b)),
-        partnerId: pId,
-        inventory: (String(u.student_id) === String(currentUser.student_id) && currentUser.inventory) ? currentUser.inventory : invObj
-      };
-    });
+ const rawCapIds = Array.isArray(u.captured_ids) ? u.captured_ids : [];
+ const k100Count = u.special_100k_count !== undefined
+ ? Number(u.special_100k_count)
+ : get100kCapturedCount({ captured_ids: rawCapIds });
+
+ return {
+ id: String(u.student_id || ''),
+ name: String(u.student_name || '트레이너'),
+ badges: bList,
+ capturedCount: cCount,
+ candyCount: candy,
+ questCount: qList.length,
+ score: score,
+ isChampion: reqBadges.every(b => bList.includes(b)),
+ partnerId: pId,
+ special100kCount: k100Count,
+ inventory: (String(u.student_id) === String(currentUser.student_id) && currentUser.inventory) ? currentUser.inventory : invObj
+ };
+ });
 
     // 2. 🌟 [특별상 집계]
     // ① 성실 탐험가: 퀘스트 및 보물상자 최다 발견자
@@ -7909,25 +7921,12 @@ const qList = Array.isArray(u.cleared_quests) ? u.cleared_quests : [];
 
  // 5. 🌟 전체 순위는 Top 10까지 공개 + 10만번대 수집 칭호 반영!
  rankingList.innerHTML = '';
- // 🌟 1. 확정된 공략 순서(사막 → 화산 → 도시 → 호수 → 하늘)대로 빈 배지 실루엣 포함 5칸 상시 표시
-  const ORDERED_BADGES = [
-    { id: 'sand', icon: '🏜️', name: '그린배지' },
-    { id: 'volcano', icon: '🔥', name: '진홍배지' },
-    { id: 'city', icon: '⚡', name: '시티배지' },
-    { id: 'water', icon: '💧', name: '블루배지' },
-    { id: 'sky', icon: '🐉', name: '스카이배지' }
-  ];
-  const badgeEl = document.getElementById('badge-display');
-  if (badgeEl) {
-    badgeEl.innerHTML = ORDERED_BADGES.map(b => {
-      const hasIt = Array.isArray(currentUser.badges) && currentUser.badges.includes(b.id);
-      return `<span class="badge-slot ${hasIt ? '' : 'locked'}" title="${b.name}${hasIt ? '(획득)' : '(미획득)'}">${b.icon}</span>`;
-    }).join('');
-  }
-  // 🌟 2. 상단 1줄 현재 임무 트래커 갱신
-  if (typeof updateStoryTrackerBar === 'function') {
-    updateStoryTrackerBar();
-  }
+ const top10 = sorted.slice(0, 10);
+ const badgeIcons = { sand: '🏜️', volcano: '🔥', city: '⚡', water: '💧', sky: '🐉' };
+
+ if (top10.length === 0) {
+ rankingList.innerHTML = `<div style="text-align:center; color:#888; font-size:11px; padding:16px 0;">아직 등록된 트레이너 기록이 없습니다.</div>`;
+ }
 
  top10.forEach((user, idx) => {
  const rankNum = idx + 1;
@@ -9445,98 +9444,155 @@ function startAdventure() {
     }).catch(e => console.error("서버 저장 실패:", e));
   }
 
-  function updateHud() {
-    document.getElementById('player-title').innerText = `🎒 ${currentUser.student_name || '-'}`;
-    document.getElementById('candy-display').innerText = currentUser.candy_count;
-    const dexEl = document.getElementById('dex-display');
-    if (dexEl) dexEl.innerText = currentUser.captured_ids.length;
-    const pgCandyEl = document.getElementById('pg-candy-display');
-    if (pgCandyEl) pgCandyEl.innerText = currentUser.candy_count;
-    updateShadowBadgeCount();
-
-    // 🌟 상단 HUD에 획득한 배지 이모지 나열 (💧, ⚡, 🐉, 🔥, 🏜️)
-// 🌟 1. 확정된 공략 순서(사막 → 화산 → 도시 → 호수 → 하늘)대로 빈 배지 실루엣 포함 5칸 상시 표시
   const ORDERED_BADGES = [
-    { id: 'sand', icon: '🏜️', name: '그린배지' },
-    { id: 'volcano', icon: '🔥', name: '진홍배지' },
-    { id: 'city', icon: '⚡', name: '시티배지' },
-    { id: 'water', icon: '💧', name: '블루배지' },
-    { id: 'sky', icon: '🐉', name: '스카이배지' }
-  ];
-  const badgeEl = document.getElementById('badge-display');
-  if (badgeEl) {
-    badgeEl.innerHTML = ORDERED_BADGES.map(b => {
-      const hasIt = Array.isArray(currentUser.badges) && currentUser.badges.includes(b.id);
-      return `<span class="badge-slot ${hasIt ? '' : 'locked'}" title="${b.name}${hasIt ? '(획득)' : '(미획득)'}">${b.icon}</span>`;
-    }).join('');
-  }
-  // 🌟 2. 상단 1줄 임무 트래커 갱신 호출
-  // 🌟 2. 상단 1줄 현재 임무 트래커 갱신 호출
-  if (typeof updateStoryTrackerBar === 'function') {
-    updateStoryTrackerBar();
-  }
+ { id: 'sand', icon: '🏜️', name: '그린배지', chapter: '1장 모래 사막', leader: '관장 오일러', mapId: 'sand' },
+ { id: 'volcano', icon: '🔥', name: '진홍배지', chapter: '2장 홍련 화산', leader: '관장 피타고라스', mapId: 'volcano' },
+ { id: 'city', icon: '⚡', name: '시티배지', chapter: '3장 금빛 시티', leader: '관장 데카르트', mapId: 'city' },
+ { id: 'water', icon: '💧', name: '블루배지', chapter: '4장 분노의 호수', leader: '관장 나이팅게일', mapId: 'water' },
+ { id: 'sky', icon: '🐉', name: '스카이배지', chapter: '5장 검은먹·용의신전', leader: '관장 유클리드', mapId: 'sky_city' }
+];
 
-    const rank = getTrainerRank();
-    const badge = document.getElementById('rank-badge');
-    badge.innerText = rank.title;
-    badge.style.borderColor = rank.color;
-    badge.style.color = rank.color;
+function updateHud() {
+ const titleEl = document.getElementById('player-title');
+ if (titleEl) {
+ titleEl.innerText = `🎒 ${currentUser.student_id || ''} ${currentUser.student_name || '-'}`.trim();
+ }
 
-    if (typeof syncBattleBuffBadges === 'function') syncBattleBuffBadges();
-  }
+ const rank = getTrainerRank();
+ const rankEl = document.getElementById('rank-badge');
+ if (rankEl && rank) {
+ rankEl.innerText = rank.title;
+ rankEl.style.color = rank.color;
+ rankEl.style.borderColor = rank.color;
+ }
 
-// 🌟 [1번·2번 기능 통합] 5대 체육관 공명 게이지 로드맵 (속성·전설·강화·100k 시각화)
-  function openBadgeStatusModal() {
-    const orderedIds = ['sand', 'volcano', 'city', 'water', 'sky'];
+ // 1. 5대 배지 슬롯 상시 표시 (사막 → 화산 → 도시 → 호수 → 하늘)
+ const badgeEl = document.getElementById('badge-display');
+ if (badgeEl) {
+ badgeEl.innerHTML = ORDERED_BADGES.map(b => {
+ const hasIt = Array.isArray(currentUser.badges) && currentUser.badges.includes(b.id);
+ return `<span class="badge-slot ${hasIt ? '' : 'locked'}" title="${b.name}${hasIt ? ' (획득)' : ' (미획득)'}">${b.icon}</span>`;
+ }).join('');
+ }
 
-    const rows = orderedIds.map(bId => {
-      const gymMeta = GYM_LEADERS[bId];
-      const cleared = Array.isArray(currentUser.badges) && currentUser.badges.includes(bId);
-      const chk = checkGymChallengeRequirement(gymMeta);
+ // 2. 사탕 · 도감 수 · 그림자 카운트 · 버프 뱃지 동기화
+ const candyEl = document.getElementById('candy-display');
+ if (candyEl) candyEl.innerText = Number(currentUser.candy_count) || 0;
 
-      const pct = cleared ? 100 : Math.min(100, Math.round((chk.typeCount / Math.max(1, gymMeta.reqCount)) * 100));
-      const barColor = cleared ? '#06d6a0' : (chk.ok ? '#ffd166' : '#4cc9f0');
-      const chipStyle = (ok) => `padding:1px 5px; border-radius:3px; font-size:8.5px; font-weight:bold; background:${ok ? '#1b4332' : '#2b1820'}; color:${ok ? '#80ed99' : '#ffccd5'}; border:1px solid ${ok ? '#2d6a4f' : '#800f2f'};`;
+ const pgCandyEl = document.getElementById('pg-candy-display');
+ if (pgCandyEl) pgCandyEl.innerText = Number(currentUser.candy_count) || 0;
 
-      const typeChip = `<span style="${chipStyle(chk.typeCount >= gymMeta.reqCount)}">속성 ${chk.typeCount}/${gymMeta.reqCount}</span>`;
-      const legChip = `<span style="${chipStyle(chk.typeLegCount >= gymMeta.reqLeg)}">★전설 ${chk.typeLegCount}/${gymMeta.reqLeg}</span>`;
-      const upgChips = chk.upgChecks.map(u => `<span style="${chipStyle(u.ok)}">+${u.lv}강 ${u.cur}/${u.need}</span>`).join(' ');
-      const k100Chip = chk.need100k > 0
-        ? `<span style="${chipStyle(chk.count100k >= chk.need100k)}">👑10만번대 ${chk.count100k}/${chk.need100k}</span>`
-        : '';
+ const dexEl = document.getElementById('dex-display');
+ if (dexEl) dexEl.innerText = Array.isArray(currentUser.captured_ids) ? currentUser.captured_ids.length : 0;
 
-      const badgeStateText = cleared
-        ? `<span style="color:#06d6a0; font-weight:bold;">✅ 결계 정복</span>`
-        : (chk.ok
-          ? `<span style="color:#ffd166; font-weight:bold;">⚔️ 도전 가능!</span>`
-          : `<span style="color:#adb5bd; font-size:9px;">공명 ${pct}%</span>`);
+ if (typeof updateShadowBadgeCount === 'function') updateShadowBadgeCount();
+ if (typeof syncBattleBuffBadges === 'function') syncBattleBuffBadges();
 
-      return `
-        <div style="display:flex; flex-direction:column; gap:4px; padding:7px 9px; background:#1c2333; border:1.5px solid ${cleared ? '#06d6a0' : (chk.ok ? '#ffd166' : '#2e3852')}; border-radius:6px; font-size:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <div><b style="color:#ffd166;">[${gymMeta.chapter}] ${gymMeta.mapLabel}</b> · <span style="color:#e0e6ed;">${gymMeta.badgeName} (${gymMeta.name})</span></div>
-            <div>${badgeStateText}</div>
-          </div>
-          <div style="width:100%; height:6px; background:#0f121a; border:1px solid #2e3852; border-radius:3px; overflow:hidden;">
-            <div style="width:${pct}%; height:100%; background:${barColor}; transition:width 0.3s ease;"></div>
-          </div>
-          <div style="display:flex; flex-wrap:wrap; gap:3px; margin-top:1px;">
-            ${typeChip} ${legChip} ${upgChips} ${k100Chip}
-          </div>
-        </div>`;
-    }).join('');
+ // 3. 상단 1줄 현재 임무 트래커 갱신
+ updateStoryTrackerBar();
+}
 
-    const rankTitleEl = document.querySelector('#rank-modal .rank-title');
-    const rankCountEl = document.getElementById('rank-my-count');
-    const rankListEl = document.getElementById('rank-list-items');
-    if (rankTitleEl) rankTitleEl.innerText = '🏅 5대 체육관 공명 & 도전 조건';
-    if (rankCountEl) rankCountEl.innerText = `배지: ${(currentUser.badges || []).length}/5개`;
-    if (rankListEl) {
-      rankListEl.innerHTML = `<div style="font-size:9.5px; color:#a8dadc; margin-bottom:2px;">초록색 조건을 모두 채우면 해당 대륙 관장과의 결계가 열립니다!</div>` + rows;
-    }
-    const modal = document.getElementById('rank-modal');
-    if (modal) modal.style.display = 'flex';
-  }
+function updateStoryTrackerBar() {
+ const bar = document.getElementById('story-tracker-bar');
+ if (!bar) return;
+ if (!currentUser.student_id || battleState.active) {
+ bar.style.display = 'none';
+ return;
+ }
+
+ const quests = Array.isArray(questPool) ? questPool : [];
+ const cleared = Array.isArray(currentUser.cleared_quests) ? currentUser.cleared_quests.map(String) : [];
+
+ // 완료되었지만 아직 보상을 안 받은 퀘스트 우선 알림
+ const claimable = quests.find(q => {
+ const qid = String(q.id || '').trim();
+ if (!qid || cleared.includes(qid)) return false;
+ const prog = evalQuestProgress(q);
+ return prog.current >= prog.target;
+ });
+
+ if (claimable) {
+ bar.style.display = 'flex';
+ bar.innerHTML = `🎁 <b>[보상 수령 가능]</b> ${claimable.title || claimable.desc} — 터치하여 수령!`;
+ return;
+ }
+
+ // 현재 진행 중인 메인 퀘스트 표시
+ const mainQuests = quests
+ .filter(q => getQuestCategory(q) === 'main')
+ .sort((a, b) => (Number(a.step) || 999) - (Number(b.step) || 999));
+ const activeMain = mainQuests.find(q => !cleared.includes(String(q.id || '').trim()));
+
+ if (activeMain) {
+ const prog = evalQuestProgress(activeMain);
+ bar.style.display = 'flex';
+ bar.innerHTML = `📌 <b>[메인]</b> ${activeMain.title || activeMain.desc} <span style="color:#ffd166;">(${Math.min(prog.current, prog.target)}/${prog.target})</span>`;
+ } else {
+ const nextGym = ORDERED_BADGES.find(b => !(currentUser.badges || []).includes(b.id));
+ bar.style.display = 'flex';
+ bar.innerHTML = nextGym
+ ? `🧭 <b>[원정 목표]</b> ${nextGym.chapter} · ${nextGym.leader} (${nextGym.icon} ${nextGym.name}) 도전!`
+ : `👑 <b>[챔피언 달성]</b> 5대 체육관 배지 모두 정복 완료!`;
+ }
+}
+
+function openBadgeStatusModal() {
+ const modal = document.getElementById('rank-modal');
+ const listElem = document.getElementById('rank-list-items');
+ const myCountElem = document.getElementById('rank-my-count');
+ if (!modal || !listElem) return;
+
+ const rankTitleEl = document.querySelector('#rank-modal .rank-title');
+ if (rankTitleEl) rankTitleEl.innerText = '🏅 5대 체육관 공명 게이지 로드맵';
+
+ const ownedBadges = Array.isArray(currentUser.badges) ? currentUser.badges : [];
+ if (myCountElem) myCountElem.innerText = `획득 배지: ${ownedBadges.length} / 5개`;
+
+ listElem.innerHTML = '';
+
+ ORDERED_BADGES.forEach((bInfo, idx) => {
+ const gym = GYM_LEADERS[bInfo.id];
+ if (!gym) return;
+ const isCleared = ownedBadges.includes(bInfo.id);
+ const reqCheck = checkGymChallengeRequirement(gym);
+
+ const totalParts = 2 + (gym.reqUpgs || []).length + (gym.req100k > 0 ? 1 : 0);
+ let metParts = 0;
+ if (reqCheck.typeCount >= gym.reqCount) metParts++;
+ if (reqCheck.typeLegCount >= gym.reqLeg) metParts++;
+ (reqCheck.upgChecks || []).forEach(u => { if (u.ok) metParts++; });
+ if (gym.req100k > 0 && reqCheck.count100k >= gym.req100k) metParts++;
+ const pct = isCleared ? 100 : Math.round((metParts / Math.max(1, totalParts)) * 100);
+
+ const upgText = (reqCheck.upgChecks || [])
+ .map(u => `+${u.lv}강 ${u.cur}/${u.need}마리`)
+ .join(' · ');
+ const k100Text = gym.req100k > 0 ? ` · 10만번대 ${reqCheck.count100k}/${gym.req100k}마리` : '';
+
+ const item = document.createElement('div');
+ item.className = `rank-item ${(!isCleared && reqCheck.ok) ? 'current-rank' : ''}`;
+ item.innerHTML = `
+ <div class="rank-item-top">
+ <span class="rank-name" style="color:${isCleared ? '#06d6a0' : '#ffd166'};">
+ ${idx + 1}. ${bInfo.icon} ${bInfo.name} (${bInfo.chapter} · ${gym.name})
+ </span>
+ <span class="rank-req" style="color:${isCleared ? '#06d6a0' : (reqCheck.ok ? '#4cc9f0' : '#adb5bd')};">
+ ${isCleared ? '✅ 획득 완료' : (reqCheck.ok ? '⚔️ 도전 가능!' : `공명 ${pct}%`)}
+ </span>
+ </div>
+ <div style="width:100%; height:6px; background:#0f121a; border-radius:3px; overflow:hidden; margin:3px 0;">
+ <div style="width:${pct}%; height:100%; background:${isCleared ? '#06d6a0' : '#ffd166'};"></div>
+ </div>
+ <div class="rank-desc">
+ • 속성 수집: <b>${reqCheck.typeCount}/${gym.reqCount}마리</b> · 전설: <b>${reqCheck.typeLegCount}/${gym.reqLeg}마리</b><br>
+ • 강화/특수: <b>${upgText}${k100Text}</b>
+ </div>
+ `;
+ listElem.appendChild(item);
+ });
+
+ modal.style.display = 'flex';
+}
 
   // 🌟 상단 1줄 현재 임무 트래커 자동 갱신
   function updateStoryTrackerBar() {
@@ -10607,193 +10663,206 @@ function evaluateSecretQuestTarget(q) {
   return { handled: false };
 }
 
-// 🌟 단계별 오키드 박사 스토리 브리핑 대사 (사막 → 화산 → 도시 → 호수 → 하늘)
 const STEP_STORY_BRIEFINGS = {
-  1: "큰일이구나! 정체 모를 '혼돈의 노이즈' 때문에 포켓몬들이 폭주하고 있어. 먼저 연두마을 풀숲에서 첫 포켓몬을 진정시키거라!",
-  2: "잘해냈구나! 스캐너가 [1장·모래 사막]의 고대 유적에서 첫 번째 이상 파동을 포착했다. 사막 포탈로 출동해 조사를 시작하거라!",
-  3: "유적의 단서가 드러나고 있다! 관장 오일러에게 도전할 사막 공명과 전설·강화 조건을 채워보거라!",
-  4: "사막 공명이 완성되었다! 유적의 수호자 관장 오일러를 꺾고 첫 번째 🏜️ 그린배지를 손에 넣으렴!",
-  5: "그린배지 획득을 축하한다! 이번엔 노이즈가 지열을 자극해 [2장·홍련 화산]이 폭주하고 있어. 불꽃 포켓몬을 진정시키거라!",
-  6: "화산의 열기가 거세지고 있구나! 포켓몬을 진화·강화해 관장 피타고라스에게 도전할 준비를 갖추거라!",
-  7: "화산 공명이 최고조에 달했다! 관장 피타고라스를 꺾고 두 번째 🔥 진홍배지를 쟁취하거라!",
-  8: "진홍배지까지 얻었구나! 쫓겨난 노이즈가 [3장·금빛 시티]의 전파탑으로 숨어들었다. 도시로 이동해 전기 포켓몬을 조사하거라!",
-  9: "전파탑의 노이즈 발신지가 좁혀졌다! 파트너를 더욱 성장시켜 관장 데카르트와의 승부를 준비하렴!",
-  10: "도시의 전력망을 복구할 때다! 관장 데카르트를 꺾고 세 번째 ⚡ 시티배지를 획득하거라!",
-  11: "세 번째 배지 축하한다! 이제 노이즈가 [4장·분노의 호수]로 몰려들어 호수가 폭주하고 있어. 물 포켓몬을 안정시키거라!",
-  12: "호수의 흐름이 서서히 진정되고 있다! 마지막 공명과 특수 개체 조건을 채워 관장 나이팅게일에게 도전하거라!",
-  13: "호수 공명 완성! 관장 나이팅게일을 꺾고 네 번째 💧 블루배지를 손에 넣으렴!",
-  14: "드디어 마지막 관문 [5장·검은먹 시티·용의 신전]이다! 하늘의 결계를 열기 위해 비행·드래곤·페어리 포켓몬을 모으거라!",
-  15: "모든 대륙의 공명이 하나로 모였다! 최후의 수호자 관장 유클리드를 꺾고 5대 배지 챔피언에 등극하거라!"
+ 1: "🏜️ [1장 모래 사막] 고대 유적의 모래폭풍 속에서 노이즈 반응이 감지되었다! 모래 사막에서 땅·바위·강철 포켓몬을 조사해 관장 오일러에게 도전하거라.",
+ 2: "🔥 [2장 홍련 화산] 사막의 결계를 풀었구나! 이제 뜨거운 용암 지대 홍련 화산으로 향해 관장 피타고라스의 수리 시련을 돌파하렴.",
+ 3: "⚡ [3장 금빛 시티] 화산의 열기를 이겨냈구나! 첨단 도시 금빛 시티에서 전기·에스퍼 포켓몬과 함께 관장 데카르트의 좌표 미궁을 깨뜨리거라.",
+ 4: "💧 [4장 분노의 호수] 이제 100,000번대 이형 개체의 파동이 관측되기 시작했다! 분노의 호수에서 수련을 쌓아 관장 나이팅게일을 꺾으렴.",
+ 5: "🐉 [5장 검은먹·용의신전] 마지막 결전지다! 최정예 강화 파트너와 100,000번대 개체의 힘을 모아 창공의 관장 유클리드를 제패하거라!"
 };
 
-// 4. 미션 UI 렌더링
+function getQuestCategory(q) {
+ const rawCat = String(q.category || q.quest_type || q.group || '').toLowerCase().trim();
+ const qid = String(q.id || '').toLowerCase().trim();
+ if (rawCat === 'secret' || rawCat === '비밀' || qid.startsWith('q_s_')) return 'secret';
+ if (rawCat === 'normal' || rawCat === '일반' || qid.startsWith('q_n_')) return 'normal';
+ return 'main';
+}
+
+function evalQuestProgress(q) {
+ const condType = String(q.cond_type || q.type || 'catch_total').toLowerCase().trim();
+ const targetVal = String(q.target_val || q.target || '').toLowerCase().trim();
+ const goal = Math.max(1, Number(q.goal || q.count || q.target_count) || 1);
+ const inv = currentUser.inventory || {};
+ const capIds = Array.isArray(currentUser.captured_ids) ? currentUser.captured_ids : [];
+
+ let current = 0;
+
+ if (condType === 'catch_total' || condType === 'capture') {
+ current = capIds.length;
+ } else if (condType === 'catch_type' || condType === 'type') {
+ const normType = (targetVal === 'city') ? 'electric' : targetVal;
+ current = monsterPool.filter(m =>
+ isBaseMonsterCaught(m.id) && String(m.type || '').toLowerCase().trim() === normType
+ ).length;
+ } else if (condType === 'catch_100k' || condType === '100k') {
+ current = get100kCapturedCount(currentUser);
+ } else if (condType === 'giant_shiny') {
+ current = capIds.filter(rawId => {
+ const numId = Number(rawId);
+ if (!isGiantMonsterId(numId) || numId >= 100000) return false;
+ return getGiantShinyVariant(numId) !== null;
+ }).length;
+ } else if (condType === 'shiny') {
+ current = capIds.filter(rawId => {
+ const numId = Number(rawId);
+ return getShinyVariantById(numId) !== null || getGiantShinyVariant(numId) !== null;
+ }).length;
+ } else if (condType === 'giant') {
+ current = capIds.filter(rawId => {
+ const numId = Number(rawId);
+ return isGiantMonsterId(numId) && numId < 100000;
+ }).length;
+ } else if (condType === 'upgrade' || condType === 'reinforce') {
+ const reqLv = Math.max(1, Number(targetVal) || 1);
+ const upgs = inv.upgrades || {};
+ current = capIds.filter(cid => (Number(upgs[cid]) || 0) >= reqLv).length;
+ } else if (condType === 'evolve' || condType === 'evolve_total') {
+ current = Number(inv.evolve_count) || 0;
+ } else if (condType === 'purify') {
+ current = Array.isArray(inv.purified) ? inv.purified.length : 0;
+ } else if (condType === 'badge') {
+ const badges = Array.isArray(currentUser.badges) ? currentUser.badges : [];
+ current = targetVal ? (badges.includes(targetVal) ? 1 : 0) : badges.length;
+ } else if (condType === 'quiz_clear' || condType === 'quest_clear') {
+ current = Array.isArray(currentUser.cleared_quests) ? currentUser.cleared_quests.length : 0;
+ } else if (condType === 'candy') {
+ current = Number(currentUser.candy_count) || 0;
+ }
+
+ return { current, target: goal };
+}
+
+function checkQuestProgress() {
+ const quests = Array.isArray(questPool) ? questPool : [];
+ const cleared = Array.isArray(currentUser.cleared_quests) ? currentUser.cleared_quests.map(String) : [];
+
+ const hasClaimable = quests.some(q => {
+ const qid = String(q.id || '').trim();
+ if (!qid || cleared.includes(qid)) return false;
+ const prog = evalQuestProgress(q);
+ return prog.current >= prog.target;
+ });
+
+ const hudDot = document.getElementById('quest-alert-dot');
+ const pgDot = document.getElementById('pg-quest-dot');
+ if (hudDot) hudDot.style.display = hasClaimable ? 'inline-block' : 'none';
+ if (pgDot) pgDot.style.display = hasClaimable ? 'inline-block' : 'none';
+
+ updateStoryTrackerBar();
+}
+
 function renderQuestUI() {
-  const container = document.getElementById('quest-list-container');
-  const titleElem = document.getElementById('quest-panel-title');
-  if (!container) return;
+ const container = document.getElementById('quest-list-container');
+ if (!container) return;
+ container.innerHTML = '';
 
-  const curStep = getQuestCurrentStep();
-  if (titleElem) titleElem.innerText = `📋 오키드 리서치 [${curStep}단계]`;
+ const cleared = Array.isArray(currentUser.cleared_quests) ? currentUser.cleared_quests.map(String) : [];
+ const quests = Array.isArray(questPool) ? questPool : [];
 
-const claimedSet = new Set((currentUser.cleared_quests || []).map(String));
+ // 1. 현재 진행 중인 메인 단계(1~5장) 산출 및 오키드 박사 스토리 브리핑 출력
+ const badgeCount = Array.isArray(currentUser.badges) ? currentUser.badges.length : 0;
+ const curChapter = Math.min(5, badgeCount + 1);
+ const briefingText = STEP_STORY_BRIEFINGS[curChapter] || STEP_STORY_BRIEFINGS[1];
 
-  // 1) 메인 퀘스트: 현재 curStep 미션
-  const mainQuests = (questPool || []).filter(q =>
-    getQuestCategory(q) === 'main' && (Number(q.step) || 1) === curStep
-  );
+ const briefBox = document.createElement('div');
+ briefBox.style.cssText = 'background:#1b263b; border:1.5px solid #4cc9f0; border-radius:6px; padding:8px 10px; font-size:10px; line-height:1.45; color:#e0fbfc; margin-bottom:2px;';
+ briefBox.innerHTML = `<div style="font-weight:bold; color:#ffd166; margin-bottom:2px;">🎓 오키드 박사의 현장 브리핑</div>${briefingText}`;
+ container.appendChild(briefBox);
 
-  // 2) 일반 퀘스트: 메인과 별도로 아직 수령하지 않은 미션 노출
-  const normalQuests = (questPool || []).filter(q =>
-    getQuestCategory(q) === 'normal' && !claimedSet.has(String(q.quest_id))
-  );
+ // 2. 메인(순차 1개) / 일반(상시) / 비밀(달성 시 공개) 분류
+ const mainQuests = quests
+ .filter(q => getQuestCategory(q) === 'main')
+ .sort((a, b) => (Number(a.step) || 999) - (Number(b.step) || 999));
+ const currentMain = mainQuests.find(q => !cleared.includes(String(q.id || '').trim()));
 
-  // 3) 비밀 퀘스트: 달성(isCompleted)되었거나 이미 수령(isClaimed)한 경우에만 목록에 공개
-  const unlockedSecretQuests = (questPool || []).filter(q => {
-    if (getQuestCategory(q) !== 'secret') return false;
-    if (claimedSet.has(String(q.quest_id))) return true;
-    if (typeof evaluateQuest === 'function') {
-      return !!evaluateQuest(q).isCompleted;
-    }
-    return false;
-  });
+ const visibleQuests = [];
+ if (currentMain) visibleQuests.push(currentMain);
 
-  let stepQuests = [...mainQuests, ...normalQuests, ...unlockedSecretQuests];
+ quests.forEach(q => {
+ const cat = getQuestCategory(q);
+ const qid = String(q.id || '').trim();
+ if (!qid || cat === 'main') return;
+ const isClaimed = cleared.includes(qid);
+ const prog = evalQuestProgress(q);
+ const isDone = prog.current >= prog.target;
 
-  // 시트 Quests 탭이 비어있을 때 작동하는 안전 기본 미션 풀
-  if (stepQuests.length === 0) {
-    stepQuests = [
-      { quest_id: "q_def_catch", step: 1, title: "기초 수집", desc: "포켓몬 1마리 이상 포획하기", target_type: "catch_total", target_val: "1", reward_type: "candy", reward_val: "5" },
-      { quest_id: "q_def_combo", step: 1, title: "연산 집중", desc: "연속 2문제 맞추기", target_type: "combo", target_val: "2", reward_type: "candy", reward_val: "3" }
-    ];
-  }
+ if (cat === 'secret') {
+ // 비밀 퀘스트: 미달성 시 숨김, 달성 또는 수령 완료 시 공개
+ if (isDone || isClaimed) visibleQuests.push(q);
+ } else {
+ // 일반 퀘스트(q_n_ 등): 상시 노출
+ visibleQuests.push(q);
+ }
+ });
 
-  container.innerHTML = '';
+ if (visibleQuests.length === 0) {
+ const emptyEl = document.createElement('div');
+ emptyEl.style.cssText = 'text-align:center; color:#8e99b7; font-size:10.5px; padding:20px 0;';
+ emptyEl.innerText = '현재 진행 가능한 모든 연구 미션을 완료했습니다!';
+ container.appendChild(emptyEl);
+ return;
+ }
 
-  // 🌟 오키드 박사 단계별 스토리 브리핑 박스 상단 고정 출력
-  const storyMsg = STEP_STORY_BRIEFINGS[curStep] || "모든 원정 임무를 완수했구나! 명예의 전당과 배틀타워에서 최강의 트레이너로 거듭나거라!";
-  const briefingBox = document.createElement('div');
-  briefingBox.style.cssText = 'display:flex; align-items:center; gap:8px; background:#fffdf5; color:#111; border:2px solid #ffd166; border-radius:6px; padding:7px 9px; margin-bottom:2px;';
-  briefingBox.innerHTML = `
-    <img src="오박사.png" alt="오키드 박사" style="width:42px; height:42px; object-fit:contain; image-rendering:pixelated; flex-shrink:0;">
-    <div style="font-size:10px; line-height:1.45;">
-      <b style="color:#d90429;">🎓 오키드 박사의 통신 (${curStep}단계)</b><br>
-      "${storyMsg}"
-    </div>
-  `;
-  container.appendChild(briefingBox);
-  stepQuests.forEach(q => {
-    const { curVal, maxVal, isCompleted, isClaimed } = evaluateQuest(q);
-    const pct = Math.min(100, Math.round((curVal / maxVal) * 100));
+ visibleQuests.forEach(q => {
+ const qid = String(q.id || '').trim();
+ const cat = getQuestCategory(q);
+ const isClaimed = cleared.includes(qid);
+ const prog = evalQuestProgress(q);
+ const isDone = prog.current >= prog.target;
+ const pct = Math.min(100, Math.round((prog.current / prog.target) * 100));
+ const rewardCandy = Number(q.reward_candy || q.reward_val || q.reward) || 5;
 
-    let cardClass = 'quest-card-item';
-    if (isClaimed) cardClass += ' claimed';
-    else if (isCompleted) cardClass += ' completed';
+ const tagHtml = cat === 'secret'
+ ? `<span style="background:#5a189a; color:#ffd166; padding:1px 5px; border-radius:3px; font-size:8.5px; font-weight:bold;">[🕵️ 비밀]</span>`
+ : (cat === 'normal'
+ ? `<span style="background:#1d3557; color:#90e0ef; padding:1px 5px; border-radius:3px; font-size:8.5px; font-weight:bold;">[일반]</span>`
+ : `<span style="background:#9b2226; color:#ffd166; padding:1px 5px; border-radius:3px; font-size:8.5px; font-weight:bold;">[메인]</span>`);
 
-    let btnHtml = '';
-    if (isClaimed) {
-      btnHtml = `<button class="quest-claim-btn disabled">✅ 수령완료</button>`;
-    } else if (isCompleted) {
-      btnHtml = `<button class="quest-claim-btn" onclick="claimQuestReward('${q.quest_id}')">🎁 보상받기</button>`;
-    } else {
-      btnHtml = `<button class="quest-claim-btn disabled">${curVal}/${maxVal}</button>`;
-    }
-
-    const item = document.createElement('div');
-    item.className = cardClass;
-    const qCat = (typeof getQuestCategory === 'function') ? getQuestCategory(q) : 'main';
-    const catBadge = qCat === 'secret'
-      ? `<span style="background:#7209b7; color:#ffd166; padding:1px 5px; border-radius:3px; font-size:8.5px; margin-right:4px;">🕵️ 비밀</span>`
-      : (qCat === 'normal'
-        ? `<span style="background:#1d3557; color:#90e0ef; padding:1px 5px; border-radius:3px; font-size:8.5px; margin-right:4px;">📌 일반</span>`
-        : `<span style="background:#d90429; color:#fff; padding:1px 5px; border-radius:3px; font-size:8.5px; margin-right:4px;">★ 메인</span>`);
-    item.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:11px; font-weight:bold; color:#fff;">${catBadge}${q.title || '미션'}</span>
-        <span style="font-size:9px; color:#ffd166; font-weight:bold;">보상: ${q.reward_type === 'item' ? '🎒 아이템' : `🍬 사탕 +${q.reward_val}`}</span>
-      </div>
-      <div style="font-size:9.5px; color:#a8b2d1; line-height:1.3;">${q.desc || ''}</div>
-      <div class="quest-progress-bg">
-        <div class="quest-progress-bar" style="width:${pct}%; background:${isCompleted ? '#06d6a0' : '#ffd166'};"></div>
-      </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px;">
-        <span style="font-size:8.5px; color:#6c757d;">진행률: ${pct}%</span>
-        ${btnHtml}
-      </div>
-    `;
-    container.appendChild(item);
-  });
-
-  checkQuestNotification();
+ const card = document.createElement('div');
+ card.className = `quest-card-item ${isClaimed ? 'claimed' : (isDone ? 'completed' : '')}`;
+ card.innerHTML = `
+ <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+ <div style="font-size:11px; font-weight:bold; color:#fff;">${tagHtml} ${q.title || q.desc || '연구 미션'}</div>
+ <span style="font-size:9.5px; color:#ffd166; font-weight:bold;">🍬 +${rewardCandy}</span>
+ </div>
+ <div style="font-size:9.5px; color:#a8b2d1;">${q.desc || ''} (${Math.min(prog.current, prog.target)} / ${prog.target})</div>
+ <div class="quest-progress-bg">
+ <div class="quest-progress-bar" style="width:${pct}%; background:${isDone ? '#06d6a0' : '#ffd166'};"></div>
+ </div>
+ <button class="quest-claim-btn ${(!isDone || isClaimed) ? 'disabled' : ''}"
+ ${(!isDone || isClaimed) ? 'disabled' : ''}
+ onclick="claimQuestReward('${qid}')">
+ ${isClaimed ? '✅ 수령 완료' : (isDone ? '🎁 보상받기' : '진행 중')}
+ </button>
+ `;
+ container.appendChild(card);
+ });
 }
 
-// 5. 수령 가능한 미션 알림 점 표시 (상단 포켓기어 버튼 + 내부 미션 탭 동시 표시)
-function checkQuestNotification() {
-  const dot = document.getElementById('quest-alert-dot');
-  const pgDot = document.getElementById('pg-quest-dot');
-  const curStep = getQuestCurrentStep();
-  const stepQuests = (questPool.length > 0 ? questPool : []).filter(q => (Number(q.step) || 1) === curStep);
-
-  const hasClaimable = stepQuests.some(q => {
-    const { isCompleted, isClaimed } = evaluateQuest(q);
-    return isCompleted && !isClaimed;
-  });
-
-  const disp = hasClaimable ? 'inline-block' : 'none';
-  if (dot) dot.style.display = disp;
-  if (pgDot) pgDot.style.display = disp;
-}
-// 6. 미션 보상 수령
 function claimQuestReward(questId) {
-  const quest = (questPool.length > 0 ? questPool : []).find(q => q.quest_id === questId);
-  if (!quest) return;
+ const qid = String(questId || '').trim();
+ const q = (questPool || []).find(item => String(item.id || '').trim() === qid);
+ if (!q) return;
+ if ((currentUser.cleared_quests || []).map(String).includes(qid)) return;
 
-  const { isCompleted, isClaimed } = evaluateQuest(quest);
-  if (!isCompleted || isClaimed) return;
+ const prog = evalQuestProgress(q);
+ if (prog.current < prog.target) return;
 
-  currentUser.cleared_quests.push(questId);
+ const rewardCandy = Number(q.reward_candy || q.reward_val || q.reward) || 5;
+ currentUser.cleared_quests.push(qid);
+ currentUser.candy_count += rewardCandy;
 
-  // 보상 지급 처리
-  const rType = String(quest.reward_type || 'candy').toLowerCase().trim();
-  const rVal = String(quest.reward_val || '1').trim();
+ playRetroSound('fanfare');
+ updateHud();
+ checkQuestProgress();
+ renderQuestUI();
+ saveGameData();
+ showToast(`🎁 미션 완료! 🍬 사탕 +${rewardCandy}개를 획득했습니다!`);
 
-  if (rType === 'candy') {
-    const candyAmount = Number(rVal) || 3;
-    currentUser.candy_count += candyAmount;
-    showToast(`🎉 미션 달성! 🍬 사탕 +${candyAmount}개를 받았습니다!`);
-  } else if (rType === 'egg') {
-    const eggId = normalizeEggType(rVal);
-    const eggNames = { egg_green: "초록 알", egg_blue: "파랑 알", egg_purple: "보라 알", egg_mystic: "신비한 알" };
-    currentUser.inventory[eggId] = (currentUser.inventory[eggId] || 0) + 1;
-    showToast(`🎉 미션 달성! 🥚 [${eggNames[eggId]}]을 받았습니다! (가방 확인)`);
-  } else if (rType === 'item') {
-    // 형식: "sweet_scent:1" 또는 "masterball"
-    const parts = rVal.split(':');
-    const itemId = parts[0].trim();
-    const count = Number(parts[1]) || 1;
-    currentUser.inventory[itemId] = (currentUser.inventory[itemId] || 0) + count;
-    showToast(`🎉 미션 달성! 🎒 [${itemId}] 아이템을 받았습니다!`);
-  }
-
-  // 🌟 [튜토리얼] 마지막 단계에서 첫 미션 보상 수령 시 오키드 박사의 배웅 엔딩 연출 실행
-  if (tutorialStep === 7 || tutorialStep === 71) {
-    setTutorialStep(0);
-    closePokegear();
-    if (!currentUser.inventory) currentUser.inventory = {};
-    currentUser.inventory.tutorial_done = true;
-    if (currentUser.student_id) {
-      localStorage.setItem(`pkm_intro_done_${currentUser.student_id}`, 'true');
-    }
-    playRetroSound('fanfare');
-    updateHud();
-    saveGameData();
-    openTutorialEnding(); // 🎓 오키드 박사 배웅 서사 컷씬 오픈!
-    return;
-  }
-
-  playRetroSound('fanfare');
-  updateHud();
-  saveGameData();
-  renderQuestUI();
+ if (tutorialStep === 71) {
+ setTutorialStep(8);
+ }
 }
 
 // 🌟 [추가] 오키드 박사의 2단계 모험 배웅 엔딩 연출 엔진
