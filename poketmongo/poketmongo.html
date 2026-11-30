@@ -5865,10 +5865,13 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       date: new Date().toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })
     });
     if (currentUser.inventory.hatch_history.length > 8) {
-      currentUser.inventory.hatch_history = currentUser.inventory.hatch_history.slice(0, 8);
-    }
+    currentUser.inventory.hatch_history = currentUser.inventory.hatch_history.slice(0, 8);
+  }
 
-    // 부화 축하 보너스 사탕 지급 (인플레이션 조절)
+  // 🌟 누적 알 부화 횟수 기록 (egg_hatch 퀘스트 연동)
+  currentUser.inventory.hatch_count = (Number(currentUser.inventory.hatch_count) || 0) + 1;
+
+  // 부화 축하 보너스 사탕 지급 (인플레이션 조절)
     const bonusCandy = eggType === 'egg_mystic' ? 15 : (eggType === 'egg_purple' ? 8 : (eggType === 'egg_blue' ? 5 : 3));
     currentUser.candy_count += bonusCandy;
 
@@ -10640,6 +10643,36 @@ function evaluateQuest(q) {
     // 🌟 리그 랭킹 복합 점수 달성 여부 (누적 강화 투자 점수 포함)
     const upgPointSum = calcUpgradesPointSum(inv.upgrades);
     curVal = calculateLeagueScore(currentUser.badges, (currentUser.captured_ids || []).length, currentUser.candy_count, upgPointSum);
+  } else if (targetType === 'shiny_total' || targetType === 'shiny_count') {
+    // 🌟 보유 이로치 변색 포켓몬 수 (일반 이로치 + 거대 이로치 통합)
+    const captured = Array.isArray(currentUser.captured_ids) ? currentUser.captured_ids : [];
+    const shinySet = new Set();
+    captured.forEach(rawId => {
+      const numId = Number(rawId);
+      if (typeof isGiantMonsterId === 'function' && isGiantMonsterId(numId)) {
+        if (typeof getGiantShinyVariant === 'function' && getGiantShinyVariant(numId)) {
+          shinySet.add(numId);
+        }
+      } else if (typeof getShinyVariantById === 'function' && getShinyVariantById(numId)) {
+        shinySet.add(numId);
+      }
+    });
+    if (Array.isArray(inv.shinies)) {
+      inv.shinies.forEach(sId => shinySet.add(Number(sId)));
+    }
+    curVal = shinySet.size;
+  } else if (targetType === 'upgrade_5' || targetType === 'upgrade_max5_count') {
+    // 🌟 +5강 달성 포켓몬 보유 수
+    const upgrades = inv.upgrades || {};
+    curVal = Object.values(upgrades).filter(lv => Number(lv) >= 5).length;
+  } else if (targetType === 'purify_total' || targetType === 'purify_count') {
+    // 🌟 정화 완료 포켓몬 수
+    const purified = inv.purified || [];
+    curVal = Array.isArray(purified) ? purified.length : 0;
+  } else if (targetType === 'egg_hatch' || targetType === 'hatch_count') {
+    // 🌟 누적 알 부화 횟수
+    const histLen = Array.isArray(inv.hatch_history) ? inv.hatch_history.length : 0;
+    curVal = Math.max(Number(inv.hatch_count) || 0, histLen);
   }
 
   const secretEval = evaluateSecretQuestTarget(q);
@@ -10871,6 +10904,16 @@ function renderQuestUI() {
   const visibleQuests = [];
   if (currentMain) visibleQuests.push(currentMain);
 
+  // 🌟 일반 미션(normal) 단계 계산: step 오름차순 정렬 후 아직 보상을 받지 않은 가장 낮은 step을 현재 단계로 지정
+  const normalQuests = quests
+    .filter(q => getQuestCategory(q) === 'normal' && getQuestId(q))
+    .sort((a, b) => (Number(a.step) || 999) - (Number(b.step) || 999));
+
+  const nextUnclaimedNormal = normalQuests.find(q => !cleared.includes(getQuestId(q)));
+  const currentNormalStep = nextUnclaimedNormal
+    ? (Number(nextUnclaimedNormal.step) || 999)
+    : null;
+
   quests.forEach(q => {
     const cat = getQuestCategory(q);
     const qid = getQuestId(q);
@@ -10883,8 +10926,12 @@ function renderQuestUI() {
 
     if (cat === 'secret') {
       if (isDone || isClaimed) visibleQuests.push(q);
-    } else {
-      visibleQuests.push(q);
+    } else if (cat === 'normal') {
+      const qStep = Number(q.step) || 999;
+      // 현재 진행 중인 step의 일반 미션만 노출 (모든 step 완료 시엔 표시 안 함)
+      if (currentNormalStep !== null && qStep === currentNormalStep) {
+        visibleQuests.push(q);
+      }
     }
   });
 
