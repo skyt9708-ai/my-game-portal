@@ -2855,9 +2855,18 @@ const WALK_SPEED = 0.007;
     }));
   }
 
-  function updateMovement(dt) {
-    syncExplorationLockState();
-    const safeDt = Math.min(Math.max(Number(dt) || 16, 0), 100);
+  function isEncounterEffectPlaying() {
+  if (typeof isEncounterFlashing !== 'undefined' && isEncounterFlashing) {
+    return true;
+  }
+  const flash = document.getElementById('encounter-flash');
+  return !!(flash && flash.classList.contains('flash-active'));
+}
+
+function updateMovement(dt) {
+  syncExplorationLockState();
+  if (isEncounterEffectPlaying()) return;
+  const safeDt = Math.min(Math.max(Number(dt) || 16, 0), 100);
 
     if (player.isMoving) {
       player.moveProgress += getCurrentWalkSpeed() * safeDt;
@@ -2992,26 +3001,43 @@ const WALK_SPEED = 0.007;
     }
   }
 
-  function checkContinuousMove() {
-    syncExplorationLockState();
-    if (player.isMoving || battleState.active || isWarping || activeNpc) return;
-    if (typeof tutorialStep !== 'undefined' && tutorialStep > 0) return;
+  if (typeof keysPressed === 'undefined') {
+ window.keysPressed = { up: false, down: false, left: false, right: false };
+ }
 
-    if (keysPressed.up) tryMove('up');
-    else if (keysPressed.down) tryMove('down');
-    else if (keysPressed.left) tryMove('left');
-    else if (keysPressed.right) tryMove('right');
+ function checkContinuousMove() {
+  syncExplorationLockState();
+  if (
+    isEncounterEffectPlaying() ||
+    player.isMoving ||
+    battleState.active ||
+    isWarping ||
+    activeNpc
+  ) {
+    return;
   }
+  if (typeof tutorialStep !== 'undefined' && tutorialStep > 0) return;
+  if (typeof keysPressed === 'undefined' || !keysPressed) return;
+
+  if (keysPressed.up) tryMove('up');
+  else if (keysPressed.down) tryMove('down');
+  else if (keysPressed.left) tryMove('left');
+  else if (keysPressed.right) tryMove('right');
+}
 
   function renderScene() {
     const map = GOLD_MAPS[currentMapId] || GOLD_MAPS['grass'];
     // 🌟 시트 데이터 로딩 중 빈 grid 및 범위 초과 방어
     if (!map || !map.grid || map.grid.length === 0) return;
-    if (!map.grid[player.gridY] || map.grid[player.gridY][player.gridX] === undefined) {
-      player.gridX = 12; player.gridY = 9;
-      player.realX = 12 * DISPLAY_TILE; player.realY = 9 * DISPLAY_TILE;
-      if (!map.grid[player.gridY]) return;
-    }
+    if (!map.grid[player.gridY]) {
+ player.gridX = 12; player.gridY = 9;
+ player.realX = 12 * DISPLAY_TILE; player.realY = 9 * DISPLAY_TILE;
+ if (!map.grid[player.gridY]) return;
+ }
+ if (map.grid[player.gridY][player.gridX] === undefined) {
+ player.gridX = 12; player.gridY = 9;
+ player.realX = 12 * DISPLAY_TILE; player.realY = 9 * DISPLAY_TILE;
+ }
 
     const camX = canvas.width / 2 - player.realX - DISPLAY_TILE / 2;
     const camY = canvas.height / 2 - player.realY - DISPLAY_TILE / 2;
@@ -3220,9 +3246,9 @@ const WALK_SPEED = 0.007;
   }
 
   function tryMove(dirName) {
-    syncExplorationLockState();
-    // 🌟 대화 중(activeNpc), 배틀 중, 워프 중, 튜토리얼 진행 중 이동 100% 차단
-    if (player.isMoving || battleState.active || isWarping || activeNpc || tutorialStep > 0) return;
+ syncExplorationLockState();
+ // 🌟 대화 중(activeNpc), 배틀 중, 워프 중, 튜토리얼 진행 중 이동 100% 차단
+ if (isEncounterEffectPlaying() || player.isMoving || battleState.active || isWarping || activeNpc || tutorialStep > 0) return;
 
     // 🌟 [추가] 맵 데이터가 아직 없거나 비어 있을 때의 오류 완전 차단
     const map = GOLD_MAPS[currentMapId];
@@ -3864,17 +3890,37 @@ const WALK_SPEED = 0.007;
     return text;
   }
 
-  // 1) 인카운터 컷씬 (흑백 섬광 애니메이션)
-  function triggerEncounterAnim(biomeType) {
-    battleState.active = true;
-    const flash = document.getElementById('encounter-flash');
-    flash.classList.add('flash-active');
+  let isEncounterFlashing = false;
 
-    setTimeout(() => {
-      flash.classList.remove('flash-active');
-      startEncounter(biomeType);
-    }, 700);
-  }
+ // 1) 인카운터 컷씬 (흑백 섬광 애니메이션)
+ function triggerEncounterAnim(biomeType) {
+ if (isEncounterFlashing) return;
+ isEncounterFlashing = true;
+ battleState.active = true;
+
+ // 진행 중이던 한 칸 이동 및 관성 보간 즉시 정지
+ player.isMoving = false;
+ player.moveProgress = 0;
+ player.fromX = player.gridX;
+ player.fromY = player.gridY;
+ player.toX = player.gridX;
+ player.toY = player.gridY;
+ player.realX = player.gridX * DISPLAY_TILE;
+ player.realY = player.gridY * DISPLAY_TILE;
+
+ const flash = document.getElementById('encounter-flash');
+ if (flash) {
+ flash.classList.remove('flash-active');
+ void flash.offsetWidth;
+ flash.classList.add('flash-active');
+ }
+
+ setTimeout(() => {
+ if (flash) flash.classList.remove('flash-active');
+ isEncounterFlashing = false;
+ startEncounter(biomeType);
+ }, 700);
+ }
 
 // 🌟 [헬퍼] 1행 1문제 시트 데이터를 정규화된 단일 문제 포맷으로 변환 (날짜 자동 변환 방어 완비)
   function parseSingleQuestionRow(row, defaultDesc) {
@@ -4050,47 +4096,53 @@ const WALK_SPEED = 0.007;
     const targetBase = Math.floor(Number(baseId));
     return (currentUser.captured_ids || []).some(cid => Math.floor(Number(cid)) === targetBase);
   }
-  // 🌟 거대 레이드 포켓몬 판별 및 전용 ID(10000 + 원본ID) 변환 헬퍼
-  const GIANT_ID_OFFSET = 10000;
-  function isGiantMonsterId(monId) {
-    return Number(monId) >= GIANT_ID_OFFSET;
-  }
-  function toGiantMonsterId(baseId) {
-    const n = Math.floor(Number(baseId)) || 143;
-    return n >= GIANT_ID_OFFSET ? n : (GIANT_ID_OFFSET + n);
-  }
-  function toBaseMonsterId(monId) {
-    const n = Math.floor(Number(monId)) || 0;
-    return n >= GIANT_ID_OFFSET ? (n - GIANT_ID_OFFSET) : n;
-  }
+  // 🌟 거대 포켓몬(10000~89999)과 10만 번대 특수 포켓몬(100000+) 대역 분리
+ const GIANT_ID_OFFSET = 10000;
+ const SPECIAL_100K_OFFSET = 100000;
 
-  // 🌟 거대 포켓몬(10143 또는 10143.1) 변색 정보 조회 헬퍼
-  function getGiantShinyVariant(monId) {
-    const numId = Number(monId);
-    if (!isGiantMonsterId(numId)) return null;
-    const gId = Math.floor(numId);
-    const dec = Math.round((numId - gId) * 10);
-    const savedCode = (currentUser.inventory && currentUser.inventory.giant_shinies && Number(currentUser.inventory.giant_shinies[gId])) || 0;
-    const code = dec > 0 ? dec : savedCode;
-    if (!code) return null;
-    return SHINY_CONFIG.variants.find(v => v.code === code) || SHINY_CONFIG.variants[0];
-  }
+ function isGiantMonsterId(monId) {
+ const n = Number(monId);
+ return Number.isFinite(n) && n >= GIANT_ID_OFFSET && n < SPECIAL_100K_OFFSET;
+ }
 
-  // 도감 번호 포맷터 (7 -> "No.007", 7.1 -> "No.007.1", 10143 -> "No.G-143", 10143.1 -> "No.G-143.1")
-  function formatDexNo(monId) {
-    const numId = Number(monId);
-    if (isGiantMonsterId(numId)) {
-      const gBase = toBaseMonsterId(numId);
-      const gVar = getGiantShinyVariant(numId);
-      const dec = gVar ? gVar.code : Math.round((numId - Math.floor(numId)) * 10);
-      const baseStr = String(gBase).padStart(3, '0');
-      return dec > 0 ? `No.G-${baseStr}.${dec}` : `No.G-${baseStr}`;
-    }
-    const baseId = Math.floor(numId);
-    const dec = Math.round((numId - baseId) * 10);
-    const baseStr = String(baseId).padStart(3, '0');
-    return dec > 0 ? `No.${baseStr}.${dec}` : `No.${baseStr}`;
-  }
+ function toGiantMonsterId(baseId) {
+ const n = Math.floor(Number(baseId)) || 143;
+ if (n >= SPECIAL_100K_OFFSET) return n;
+ return isGiantMonsterId(n) ? n : (GIANT_ID_OFFSET + n);
+ }
+
+ function toBaseMonsterId(monId) {
+ const n = Math.floor(Number(monId)) || 0;
+ return isGiantMonsterId(n) ? (n - GIANT_ID_OFFSET) : n;
+ }
+
+ // 🌟 거대 포켓몬(10000~89999) 변색 정보 조회 헬퍼
+ function getGiantShinyVariant(monId) {
+ const numId = Number(monId);
+ if (!isGiantMonsterId(numId)) return null;
+ const gId = Math.floor(numId);
+ const dec = Math.round((numId - gId) * 10);
+ const savedCode = (currentUser.inventory && currentUser.inventory.giant_shinies && Number(currentUser.inventory.giant_shinies[gId])) || 0;
+ const code = dec > 0 ? dec : savedCode;
+ if (!code) return null;
+ return SHINY_CONFIG.variants.find(v => v.code === code) || SHINY_CONFIG.variants[0];
+ }
+
+ // 도감 번호 포맷터 (7 -> "No.007", 10143 -> "No.G-143", 100197 -> "No.100197")
+ function formatDexNo(monId) {
+ const numId = Number(monId);
+ if (isGiantMonsterId(numId)) {
+ const gBase = toBaseMonsterId(numId);
+ const gVar = getGiantShinyVariant(numId);
+ const dec = gVar ? gVar.code : Math.round((numId - Math.floor(numId)) * 10);
+ const baseStr = String(gBase).padStart(3, '0');
+ return dec > 0 ? `No.G-${baseStr}.${dec}` : `No.G-${baseStr}`;
+ }
+ const baseId = Math.floor(numId);
+ const dec = Math.round((numId - baseId) * 10);
+ const baseStr = numId >= SPECIAL_100K_OFFSET ? String(baseId) : String(baseId).padStart(3, '0');
+ return dec > 0 ? `No.${baseStr}.${dec}` : `No.${baseStr}`;
+ }
 
   // 가중치 기반 랜덤 이로치 변색 1종 추첨
   function rollShinyVariant() {
@@ -4287,27 +4339,30 @@ const WALK_SPEED = 0.007;
   }
 
   function startEncounter(biomeType) {
-    // 🌟 1. 요일별 대량발생 보너스 & 전설 파트너 패시브(+50%) 반영 티어 확률 계산
-    const prePartner = getPartnerBattleBonus(biomeType);
-    const isLegendaryPartner = (prePartner.pTier === 'legendary');
+    // 🌟 1. 요일별 대량발생 보너스 & 희귀/전설 파트너 패시브(+50%) 반영 티어 확률 계산
+ const prePartner = getPartnerBattleBonus(biomeType);
+ const isLegendaryPartner = (prePartner.pTier === 'legendary');
+ const isRarePartner = (prePartner.pTier === 'rare');
 
-    const outbreak = getTodayOutbreak();
-    const isOutbreakZone = (String(biomeType || '').toLowerCase() === outbreak.biome);
-    const rand = Math.random() * 100;
-    let targetTier = 'normal';
+ const outbreak = getTodayOutbreak();
+ const isOutbreakZone = (String(biomeType || '').toLowerCase() === outbreak.biome);
+ const rand = Math.random() * 100;
+ let targetTier = 'normal';
 
-    let legCut = 97;
-    let rareCut = 85;
-    if (isFeverActive) {
-      legCut = 82; rareCut = 40;
-    } else if (isOutbreakZone) {
-      legCut = 94; rareCut = 75;
-    }
-    // 🌟 전설 파트너 동행 시 희귀·전설 등장 확률 +50% 가중
-    if (isLegendaryPartner) {
-      legCut = 100 - Math.round((100 - legCut) * 1.5);
-      rareCut = 100 - Math.round((100 - rareCut) * 1.5);
-    }
+ let legCut = 97;
+ let rareCut = 85;
+ if (isFeverActive) {
+ legCut = 82; rareCut = 40;
+ } else if (isOutbreakZone) {
+ legCut = 94; rareCut = 75;
+ }
+ // 🌟 전설 파트너: 희귀·전설 등장 확률 +50% / 희귀 파트너: 희귀 등장 확률 +50%
+ if (isLegendaryPartner) {
+ legCut = 100 - Math.round((100 - legCut) * 1.5);
+ rareCut = 100 - Math.round((100 - rareCut) * 1.5);
+ } else if (isRarePartner) {
+ rareCut = Math.max(0, legCut - Math.round((legCut - rareCut) * 1.5));
+ }
 
     if (rand >= legCut) targetTier = 'legendary';
     else if (rand >= rareCut) targetTier = 'rare';
@@ -4659,8 +4714,8 @@ const chosenBattle = createFormattedBattle(currentMapId, biomeType);
     if (bonus.pTier === 'legendary') {
       tags.push(`<span style="background:#7209b7; color:#ffd166; padding:1px 4px; border-radius:3px; font-weight:bold;">👑전설(무료찬스·출현UP)</span>`);
     } else if (bonus.pTier === 'rare') {
-      tags.push(`<span style="background:#1d3557; color:#4cc9f0; padding:1px 4px; border-radius:3px; font-weight:bold;">🔮희귀(힌트보조)</span>`);
-    } else {
+ tags.push(`<span style="background:#1d3557; color:#4cc9f0; padding:1px 4px; border-radius:3px; font-weight:bold;">🔮희귀(희귀UP·오답제거-1)</span>`);
+ } else {
       tags.push(`<span style="background:#1b4332; color:#80ed99; padding:1px 4px; border-radius:3px; font-weight:bold;">🐾일반(35걸음보상)</span>`);
     }
 
@@ -4727,12 +4782,19 @@ const chosenBattle = createFormattedBattle(currentMapId, biomeType);
   // 🌟 수식 변환기가 적용된 배틀 렌더러
 // (A) renderBattlePhase 초반부: 단계가 바뀔 때마다 오답제거 사용 여부 초기화
   function get5050CandyCost() {
-    if (battleState.isBoss || battleState.isRaid) return 5;
-    const tier = String((battleState.monster && battleState.monster.tier) || 'normal').toLowerCase().trim();
-    if (tier === 'legendary' || tier === 'boss' || tier === 'raid') return 5;
-    if (tier === 'rare') return 3;
-    return 2;
-  }
+ let baseCost = 2;
+ if (battleState.isBoss || battleState.isRaid) {
+ baseCost = 5;
+ } else {
+ const tier = String((battleState.monster && battleState.monster.tier) || 'normal').toLowerCase().trim();
+ if (tier === 'legendary' || tier === 'boss' || tier === 'raid') baseCost = 5;
+ else if (tier === 'rare') baseCost = 3;
+ }
+
+ // 🌟 희귀 파트너 동행 시 오답제거 사탕 1개 할인 (최소 1개)
+ const isRarePartner = (battleState.partnerBonus && battleState.partnerBonus.pTier === 'rare');
+ return isRarePartner ? Math.max(1, baseCost - 1) : baseCost;
+ }
 
   function renderBattlePhase() {
     battleState.used5050InPhase = false; // 🌟 현재 단계(Phase) 오답제거 1회 제한 리셋
@@ -4793,10 +4855,9 @@ const chosenBattle = createFormattedBattle(currentMapId, biomeType);
     setTimeout(() => {
       if (battleState.active) {
         isAnswerLocked = false;
-        // 🌟 [+3강 특전] 3단계 배틀에서 1단계 힌트 개방 (희귀 파트너 +3강 중첩 시 2단계까지 확대!)
+        // 🌟 [+3강 특전] 3단계 배틀에서 1단계 첫 문제 힌트 개방
  const pBonusNow = battleState.partnerBonus || {};
- const maxHintPhase = (pBonusNow.pTier === 'rare' && pBonusNow.upgLv >= 3) ? 1 : 0;
- const hasLv3Preview = (battleState.phase <= maxHintPhase && totalSteps >= 3 &&
+ const hasLv3Preview = (battleState.phase === 0 && totalSteps >= 3 &&
  pBonusNow.upgLv >= 3 &&
  phaseData.hint && String(phaseData.hint).trim() !== "");
  const previewHintHtml = hasLv3Preview
@@ -9646,11 +9707,15 @@ function openBadgeStatusModal() {
   // 모바일 가상 패드 터치 유지 지원
   let activeTouchDir = null;
   function releaseAllDirKeys() {
-    keysPressed.up = false;
-    keysPressed.down = false;
-    keysPressed.left = false;
-    keysPressed.right = false;
-    activeTouchDir = null;
+    if (typeof keysPressed !== 'undefined' && keysPressed) {
+      keysPressed.up = false;
+      keysPressed.down = false;
+      keysPressed.left = false;
+      keysPressed.right = false;
+    }
+    if (typeof activeTouchDir !== 'undefined') {
+      activeTouchDir = null;
+    }
   }
 
   document.querySelectorAll('.d-btn').forEach(btn => {
@@ -10755,15 +10820,28 @@ function getQuestId(q) {
 function getQuestCategory(q) {
   const rawCat = String((q && (q.category || q.quest_type || q.group)) || '').toLowerCase().trim();
   const qid = getQuestId(q).toLowerCase();
-  if (rawCat === 'secret' || rawCat === '비밀' || qid.startsWith('q_s_') || qid.startsWith('secret_')) {
+  const titleStr = String((q && q.title) || '').trim();
+
+  if (
+    rawCat === 'secret' ||
+    rawCat === '비밀' ||
+    qid.startsWith('q_s_') ||
+    qid.startsWith('secret_') ||
+    titleStr.includes('[비밀]')
+  ) {
     return 'secret';
   }
-  if (rawCat === 'normal' || rawCat === '일반' || qid.startsWith('q_n_') || qid.startsWith('normal_')) {
+  if (
+    rawCat === 'normal' ||
+    rawCat === '일반' ||
+    qid.startsWith('q_n_') ||
+    qid.startsWith('normal_') ||
+    titleStr.includes('[일반]')
+  ) {
     return 'normal';
   }
   return 'main';
 }
-
 function renderQuestUI() {
   const container = document.getElementById('quest-list-container');
   if (!container) return;
