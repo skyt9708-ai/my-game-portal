@@ -7834,6 +7834,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
   // =========================================================================
   const TIMEATTACK_DURATION_SEC = 120;
   const TIMEATTACK_UNLOCK_DEX = 50;
+  const TIMEATTACK_MAX_WRONG = 10; // 🌟 누적 오답 10회 이상 시 즉시 실격 종료
 
   let timeAttackState = {
     active: false,
@@ -7843,7 +7844,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     timeLeft: TIMEATTACK_DURATION_SEC,
     timerId: null,
     correctCount: 0,
+    wrongCount: 0,
     solvedCount: 0,
+    isAnswerLocked: false,
     pool: [],
     retryQueue: [],
     retriedQids: new Set(),
@@ -8032,10 +8035,16 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
 
     panel.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:8px; color:#e0fbfc; font-size:10.5px;">
-        <div style="background:#1b263b; border:1.5px solid #4cc9f0; border-radius:6px; padding:8px 10px;">
-          <div style="font-weight:bold; color:#ffd166;">⏱️ 단원 선택형 Phase 3 타임어택 (120초)</div>
-          <div style="color:#a8b2d1; margin-top:2px;">
-            매일 00:00(KST) 초기화 · 120초 완주 시 횟수 차감 · 틀린 문제는 1회만 큐 맨 뒤로 재도전 · 오답제거 불가
+        <div style="background:#1b263b; border:1.5px solid #4cc9f0; border-radius:6px; padding:9px 10px; display:flex; flex-direction:column; gap:4px;">
+          <div style="font-weight:bold; color:#ffd166; font-size:11px;">⏱️ 단원 선택형 Phase 3 타임어택 (120초)</div>
+          <ul style="margin:0; padding-left:15px; color:#e0fbfc; font-size:10px; line-height:1.5;">
+            <li><b>출제 범위:</b> 선택한 단원·난이도의 <b>심화(Phase 3)</b> 문제만 연속 출제됩니다.</li>
+            <li><b>일일 1회 & 완주 기준:</b> 매일 <b>00:00(KST)</b> 초기화되며, <b>120초 끝까지 완주</b>해야 보상을 받고 횟수가 차감됩니다.</li>
+            <li><b>오답 재도전:</b> 틀린 문제는 즉시 넘어가며 <b>1회만 대기열 맨 뒤</b>로 돌아와 다시 출제됩니다.</li>
+            <li><b>도구 제한:</b> 챌린지 중에는 <b>50:50 오답제거 찬스를 사용할 수 없습니다.</b></li>
+          </ul>
+          <div style="margin-top:2px; padding:6px 8px; background:#3b0d11; border:1.5px solid #e63946; border-radius:5px; color:#ffccd5; font-size:10px; line-height:1.45;">
+            ⚠️ <b>찍기 방지 경고:</b> 누적 <b>오답이 10회</b>에 도달하면 도전이 <b>즉시 실격 종료</b>되며, <b>보상을 전혀 받을 수 없습니다.</b> (신중하게 계산해서 풀어주세요!)
           </div>
         </div>
         <div style="font-weight:bold; color:#90e0ef;">1. 단원 선택</div>
@@ -8122,7 +8131,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       timeLeft: TIMEATTACK_DURATION_SEC,
       timerId: null,
       correctCount: 0,
+      wrongCount: 0,
       solvedCount: 0,
+      isAnswerLocked: false,
       pool,
       retryQueue: [],
       retriedQids: new Set(),
@@ -8163,7 +8174,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
   }
 
   function answerTimeAttackQuestion(chosenIdx) {
-    if (!timeAttackState.active || !timeAttackState.currentQ) return;
+    if (!timeAttackState.active || !timeAttackState.currentQ || timeAttackState.isAnswerLocked) return;
+    timeAttackState.isAnswerLocked = true;
+
     const rawQ = timeAttackState.currentQ;
     const parsed = (typeof parseSingleQuestionRow === 'function') ? parseSingleQuestionRow(rawQ) : rawQ;
     const qid = String(rawQ.qid || rawQ.battle_id || rawQ.id || timeAttackState.solvedCount).trim();
@@ -8184,14 +8197,32 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       timeAttackState.correctCount += 1;
       showToast("✅ 정답!");
     } else {
+      timeAttackState.wrongCount += 1;
+      if (timeAttackState.wrongCount >= TIMEATTACK_MAX_WRONG) {
+        failTimeAttackByMaxWrong();
+        return;
+      }
       if (!timeAttackState.retriedQids.has(qid)) {
         timeAttackState.retriedQids.add(qid);
         timeAttackState.retryQueue.push(rawQ);
       }
-      showToast("❌ 오답! 재도전 대기열 뒤로 이동했습니다.");
+      showToast(`❌ 오답 (${timeAttackState.wrongCount}/${TIMEATTACK_MAX_WRONG}회)! 재도전 대기열 뒤로 이동했습니다.`);
     }
 
     pickNextTimeAttackQuestion();
+    renderTimeAttackUI();
+  }
+
+  // 🌟 오답 10회 이상 도달 시 자동 실격 종료 (보상 없음)
+  function failTimeAttackByMaxWrong() {
+    if (timeAttackState.timerId) clearInterval(timeAttackState.timerId);
+    timeAttackState.active = false;
+    timeAttackState.finished = false;
+    timeAttackState.rewardClaimed = false;
+    timeAttackState.isAnswerLocked = false;
+    if (typeof playRetroSound === 'function') playRetroSound('wrong');
+    if (typeof saveGameData === 'function') saveGameData();
+    showToast(`⛔ 오답이 ${TIMEATTACK_MAX_WRONG}회에 도달하여 실격 종료되었습니다! (보상 없음)`);
     renderTimeAttackUI();
   }
 
@@ -8200,6 +8231,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     timeAttackState.active = false;
     timeAttackState.finished = false;
     timeAttackState.rewardClaimed = false;
+    timeAttackState.isAnswerLocked = false;
     showToast("중도 종료되어 일일 도전 횟수가 차감되지 않았습니다.");
     renderTimeAttackUI();
   }
@@ -8209,6 +8241,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     timeAttackState.active = false;
     timeAttackState.finished = true;
     timeAttackState.rewardClaimed = false;
+    timeAttackState.isAnswerLocked = false;
     renderTimeAttackUI();
   }
 
@@ -8219,24 +8252,29 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       ? q.opts
       : (Array.isArray(q.choices) ? q.choices : [q.opt1, q.opt2, q.opt3, q.opt4].filter(v => v !== undefined && v !== null && v !== ''));
 
+    // 🌟 새 문제 출력 직후 1.2초간 연타(찍기) 방지 잠금
+    timeAttackState.isAnswerLocked = true;
+
     const btnsHtml = choices.map((c, idx) => `
-      <button type="button" onclick="answerTimeAttackQuestion(${idx})"
-        style="padding:8px; border-radius:6px; border:1.5px solid #4cc9f0; background:#1d3557; color:#fff; font-size:10.5px; text-align:left; cursor:pointer;">
+      <button type="button" class="ta-choice-btn" disabled onclick="answerTimeAttackQuestion(${idx})"
+        style="padding:8px; border-radius:6px; border:1.5px solid #495057; background:#2b3044; color:#adb5bd; font-size:10.5px; text-align:left; cursor:not-allowed;">
         ${idx + 1}. ${(typeof formatMathText === 'function') ? formatMathText(String(c)) : c}
       </button>
     `).join('');
 
     const qTextRaw = q.desc || q.question || q.prompt || '문제를 불러오는 중...';
     const qText = (typeof formatMathText === 'function') ? formatMathText(qTextRaw) : qTextRaw;
+    const wrongWarnColor = timeAttackState.wrongCount >= 7 ? '#ff4d6d' : '#ffccd5';
 
     panel.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:8px; color:#fff; font-size:10.5px;">
         <div style="display:flex; justify-content:space-between; align-items:center; background:#1b263b; padding:6px 10px; border-radius:6px;">
-          <span><b>${timeAttackState.selectedUnit}</b> (${timeAttackState.selectedDiff}) · 정답 <b>${timeAttackState.correctCount}</b>개</span>
+          <span><b>${timeAttackState.selectedUnit}</b> (${timeAttackState.selectedDiff}) · 정답 <b>${timeAttackState.correctCount}</b>개 · <span style="color:${wrongWarnColor};">오답 <b>${timeAttackState.wrongCount}/${TIMEATTACK_MAX_WRONG}</b></span></span>
           <span id="ta-timer-badge" style="color:#ffd166; font-weight:bold;">⏳ ${timeAttackState.timeLeft}초</span>
         </div>
         <div style="background:#16213e; padding:10px; border-radius:6px; border:1px solid #3a506b; line-height:1.45;">
           ${qText}
+          <span id="ta-read-lock-hint" style="display:inline-block; margin-left:4px; color:#ffd166; font-size:9.5px;">(문제 확인 중...)</span>
         </div>
         <div style="display:flex; flex-direction:column; gap:5px;">${btnsHtml}</div>
         <button type="button" onclick="abortTimeAttackChallenge()"
@@ -8245,6 +8283,20 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         </button>
       </div>
     `;
+
+    setTimeout(() => {
+      if (!timeAttackState.active) return;
+      timeAttackState.isAnswerLocked = false;
+      const hintEl = document.getElementById('ta-read-lock-hint');
+      if (hintEl) hintEl.remove();
+      panel.querySelectorAll('.ta-choice-btn').forEach(btn => {
+        btn.disabled = false;
+        btn.style.borderColor = '#4cc9f0';
+        btn.style.background = '#1d3557';
+        btn.style.color = '#fff';
+        btn.style.cursor = 'pointer';
+      });
+    }, 1200);
   }
 
   function calcTimeAttackRewardBundle() {
