@@ -8036,9 +8036,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     panel.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:8px; color:#e0fbfc; font-size:10.5px;">
         <div style="background:#1b263b; border:1.5px solid #4cc9f0; border-radius:6px; padding:9px 10px; display:flex; flex-direction:column; gap:4px;">
-          <div style="font-weight:bold; color:#ffd166; font-size:11px;">⏱️ 단원 선택형 Phase 3 타임어택 (120초)</div>
+          <div style="font-weight:bold; color:#ffd166; font-size:11px;">⏱️ 단원·난이도 선택형 타임어택 (120초)</div>
           <ul style="margin:0; padding-left:15px; color:#e0fbfc; font-size:10px; line-height:1.5;">
-            <li><b>출제 범위:</b> 선택한 단원·난이도의 <b>심화(Phase 3)</b> 문제만 연속 출제됩니다.</li>
+            <li><b>출제 범위:</b> 선택한 단원·난이도(<b>하: 1단계 / 중: 2단계 / 상: 3단계</b>) 문제가 연속 출제됩니다.</li>
             <li><b>일일 1회 & 완주 기준:</b> 매일 <b>00:00(KST)</b> 초기화되며, <b>120초 끝까지 완주</b>해야 보상을 받고 횟수가 차감됩니다.</li>
             <li><b>오답 재도전:</b> 틀린 문제는 즉시 넘어가며 <b>1회만 대기열 맨 뒤</b>로 돌아와 다시 출제됩니다.</li>
             <li><b>도구 제한:</b> 챌린지 중에는 <b>50:50 오답제거 찬스를 사용할 수 없습니다.</b></li>
@@ -8087,15 +8087,25 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       }
     }
 
-    const phase3Q = getTaQuestionsList().filter(q => {
+    const targetPhase = diffName === '상' ? 3 : (diffName === '중' ? 2 : 1);
+
+    const matchedQ = getTaQuestionsList().filter(q => {
       const phaseNum = Number(q.phase);
       const qMap = String(q.map_id || q.zone || q.zone_tag || '').trim().toLowerCase();
-      return phaseNum === 3 && (targetMaps.size === 0 || targetMaps.has(qMap));
+      return phaseNum === targetPhase && (targetMaps.size === 0 || targetMaps.has(qMap));
     });
 
-    const src = phase3Q.length > 0
-      ? phase3Q
-      : getTaQuestionsList().filter(q => Number(q.phase) === 3);
+    // 해당 맵에 지정 Phase 문항이 없을 경우, 같은 단원·난이도 맵의 다른 단계 문제 우선 보완
+    const sameMapAnyPhase = matchedQ.length > 0
+      ? matchedQ
+      : getTaQuestionsList().filter(q => {
+          const qMap = String(q.map_id || q.zone || q.zone_tag || '').trim().toLowerCase();
+          return targetMaps.size > 0 && targetMaps.has(qMap);
+        });
+
+    const src = sameMapAnyPhase.length > 0
+      ? sameMapAnyPhase
+      : getTaQuestionsList().filter(q => Number(q.phase) === targetPhase);
 
     const shuffled = [...src];
     for (let i = shuffled.length - 1; i > 0; i--) {
