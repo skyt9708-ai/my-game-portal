@@ -4123,7 +4123,8 @@ function updateMovement(dt) {
  }
 
  // 🌟 거대 포켓몬(10000~89999) 변색 정보 조회 헬퍼
- function getGiantShinyVariant(monId) {
+ // 🌟 거대 포켓몬(10000~89999) 변색 정보 조회 헬퍼
+function getGiantShinyVariant(monId) {
  const numId = Number(monId);
  if (!isGiantMonsterId(numId)) return null;
  const gId = Math.floor(numId);
@@ -4132,7 +4133,7 @@ function updateMovement(dt) {
  const code = dec > 0 ? dec : savedCode;
  if (!code) return null;
  return SHINY_CONFIG.variants.find(v => v.code === code) || SHINY_CONFIG.variants[0];
- }
+}
 
  // 도감 번호 포맷터 (7 -> "No.007", 10143 -> "No.G-143", 100197 -> "No.100197")
  function formatDexNo(monId) {
