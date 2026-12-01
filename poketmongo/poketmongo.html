@@ -1434,7 +1434,7 @@
   }
   .pg-tab-bar {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 4px;
   }
   .pg-tab-btn {
@@ -1609,13 +1609,14 @@
         </div>
       </div>
 
-      <!-- 5대 기능 전환 탭 바 -->
+      <!-- 6대 기능 전환 탭 바 (타임어택 추가) -->
       <div class="pg-tab-bar">
         <button class="pg-tab-btn active" id="pg-tab-dex" onclick="switchPokegearTab('dex')">📖 도감</button>
         <button class="pg-tab-btn" id="pg-tab-quest" onclick="switchPokegearTab('quest')">📋 미션<span id="pg-quest-dot" class="quest-notify-dot" style="display:none;"></span></button>
         <button class="pg-tab-btn" id="pg-tab-cipher" onclick="switchPokegearTab('cipher')">🔐 약점특훈</button>
         <button class="pg-tab-btn" id="pg-tab-purify" onclick="switchPokegearTab('purify')">✨ 약점·정화<span id="pg-shadow-count" style="font-size:8.5px; color:#e0aaff;"></span></button>
         <button class="pg-tab-btn" id="pg-tab-hall" onclick="switchPokegearTab('hall')">🏆 전당</button>
+        <button class="pg-tab-btn" id="pg-tab-timeattack" onclick="switchPokegearTab('timeattack')">⏱️ 타임어택</button>
       </div>
 
       <div class="pg-body">
@@ -1691,6 +1692,11 @@
             </div>
             <div style="font-size:9px; color:#ced4da; line-height:1.35; width:100%;" id="lb-my-goal-text">다음 등급까지 목표 계산 중...</div>
           </div>
+        </div>
+
+        <!-- [탭 6] Phase 3 단원 선택형 타임어택 챌린지 -->
+        <div class="pg-pane" id="pg-pane-timeattack">
+          <div id="pg-timeattack-container" style="flex:1; display:flex; flex-direction:column; gap:8px; overflow-y:auto;"></div>
         </div>
       </div>
     </div>
@@ -6010,6 +6016,11 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
 // (B) use5050Chance 초반부: 한 문제당 1회만 오답제거 허용 (찍기 방지)
   function use5050Chance() {
     if (isAnswerLocked || !battleState.active) return;
+    if (typeof timeAttackState !== 'undefined' && timeAttackState.active) {
+      playRetroSound('wrong');
+      showToast("⏱️ 타임어택 챌린지 중에는 오답제거를 사용할 수 없습니다!");
+      return;
+    }
     if (battleState.used5050InPhase) {
       playRetroSound('wrong');
       showToast("⛔ 오답제거 찬스는 한 문제당 1번만 사용할 수 있습니다!");
@@ -7766,6 +7777,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
   function closePokegear() {
     if (pgCipherTimer) { clearTimeout(pgCipherTimer); pgCipherTimer = null; }
     if (pgPurifyTimer) { clearTimeout(pgPurifyTimer); pgPurifyTimer = null; }
+    if (typeof timeAttackState !== 'undefined' && timeAttackState.active) {
+      abortTimeAttackChallenge();
+    }
     const modal = document.getElementById('pokegear-modal');
     if (modal) modal.style.display = 'none';
   }
@@ -7773,6 +7787,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
   function switchPokegearTab(tabName) {
     if (pgCipherTimer) { clearTimeout(pgCipherTimer); pgCipherTimer = null; }
     if (pgPurifyTimer) { clearTimeout(pgPurifyTimer); pgPurifyTimer = null; }
+    if (tabName !== 'timeattack' && typeof timeAttackState !== 'undefined' && timeAttackState.active) {
+      abortTimeAttackChallenge();
+    }
     currentPokegearTab = tabName;
     document.querySelectorAll('.pg-tab-btn').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.pg-pane').forEach(p => p.classList.remove('active'));
@@ -7800,6 +7817,8 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       renderPokegearPurify();
     } else if (tabName === 'hall') {
       fetchLeaderboardData(false);
+    } else if (tabName === 'timeattack') {
+      renderTimeAttackUI();
     }
   }
 
@@ -7808,6 +7827,509 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     if (!el) return;
     const shadows = (currentUser.inventory && currentUser.inventory.shadows) ? Object.keys(currentUser.inventory.shadows) : [];
     el.innerText = shadows.length > 0 ? `(${shadows.length})` : '';
+  }
+
+  // =========================================================================
+  // 🌟 포켓기어 단원 선택형 Phase 3 타임어택 챌린지 (120초 · KST 자정 초기화)
+  // =========================================================================
+  const TIMEATTACK_DURATION_SEC = 120;
+  const TIMEATTACK_UNLOCK_DEX = 50;
+
+  let timeAttackState = {
+    active: false,
+    selectedUnit: '',
+    selectedDiff: '하',
+    isWeakUnit: false,
+    timeLeft: TIMEATTACK_DURATION_SEC,
+    timerId: null,
+    correctCount: 0,
+    solvedCount: 0,
+    pool: [],
+    retryQueue: [],
+    retriedQids: new Set(),
+    currentQ: null,
+    finished: false,
+    rewardClaimed: false
+  };
+
+  function getTaKstDateStr() {
+    if (typeof getKSTDateStr === 'function') return getKSTDateStr();
+    const kst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    return kst.toISOString().slice(0, 10);
+  }
+
+  function hasUsedTimeAttackToday() {
+    const inv = (currentUser && currentUser.inventory) || {};
+    return String(inv.last_timeattack_date || '') === getTaKstDateStr();
+  }
+
+  function getTaMapsList() {
+    if (Array.isArray(window.mapMeta) && window.mapMeta.length) return window.mapMeta;
+    if (Array.isArray(window.mapsData) && window.mapsData.length) return window.mapsData;
+    if (typeof GOLD_MAPS === 'object' && GOLD_MAPS) {
+      return Object.keys(GOLD_MAPS).map(id => Object.assign({ map_id: id }, GOLD_MAPS[id]));
+    }
+    return [];
+  }
+
+  function getTaQuestionsList() {
+    if (typeof battlePool !== 'undefined' && Array.isArray(battlePool) && battlePool.length) return battlePool;
+    if (Array.isArray(window.battlePool) && window.battlePool.length) return window.battlePool;
+    return [];
+  }
+
+  // Maps 시트(H열 단원, I열 난이도) 기준 단원별 map_id 및 난이도별 map_id 묶음 생성
+  function buildUnitMapIndex() {
+    const maps = getTaMapsList();
+    const unitMap = new Map();
+
+    maps.forEach(m => {
+      const unit = String(m.unit || m['단원'] || '').trim();
+      const mapId = String(m.map_id || m.id || '').trim().toLowerCase();
+      const diff = String(m.difficulty || m['난이도'] || '').trim();
+      if (!unit || !mapId) return;
+
+      if (!unitMap.has(unit)) {
+        unitMap.set(unit, {
+          unit,
+          mapIds: new Set(),
+          byDiff: { '하': new Set(), '중': new Set(), '상': new Set() }
+        });
+      }
+      const entry = unitMap.get(unit);
+      entry.mapIds.add(mapId);
+      if (entry.byDiff[diff]) {
+        entry.byDiff[diff].add(mapId);
+      }
+    });
+
+    return Array.from(unitMap.values());
+  }
+
+  // 단원별 취약단원 판별 (풀이 0건 제외 / 60% 미만 전부 취약 / 없으면 최저 정답률 단원)
+  function evaluateWeakUnits(unitEntries) {
+    const qStats = ((currentUser && currentUser.inventory) || {}).q_stats || {};
+    const questions = getTaQuestionsList();
+
+    const qidToMapId = new Map();
+    questions.forEach(q => {
+      const qid = String(q.qid || q.battle_id || q.id || '').trim();
+      const mid = String(q.map_id || q.zone || q.zone_tag || '').trim().toLowerCase();
+      if (qid && mid) qidToMapId.set(qid, mid);
+    });
+
+    const mapStats = new Map();
+    Object.keys(qStats).forEach(qid => {
+      const mid = qidToMapId.get(String(qid).trim());
+      if (!mid) return;
+      const arr = Array.isArray(qStats[qid]) ? qStats[qid] : [0, 0];
+      const att = Number(arr[0]) || 0;
+      const wrg = Number(arr[1]) || 0;
+      const prev = mapStats.get(mid) || { attempts: 0, wrong: 0 };
+      mapStats.set(mid, { attempts: prev.attempts + att, wrong: prev.wrong + wrg });
+    });
+
+    const statsByUnit = new Map();
+    const playedUnits = [];
+
+    unitEntries.forEach(uEntry => {
+      let attempts = 0;
+      let wrong = 0;
+      uEntry.mapIds.forEach(mid => {
+        const ms = mapStats.get(mid);
+        if (ms) {
+          attempts += ms.attempts;
+          wrong += ms.wrong;
+        }
+      });
+      const correct = Math.max(0, attempts - wrong);
+      const accuracy = attempts > 0 ? (correct / attempts) * 100 : null;
+      statsByUnit.set(uEntry.unit, { attempts, correct, accuracy });
+      if (attempts > 0) playedUnits.push({ unit: uEntry.unit, accuracy });
+    });
+
+    const weakSet = new Set();
+    if (playedUnits.length > 0) {
+      const under60 = playedUnits.filter(item => item.accuracy < 60);
+      if (under60.length > 0) {
+        under60.forEach(item => weakSet.add(item.unit));
+      } else {
+        const minAcc = Math.min(...playedUnits.map(item => item.accuracy));
+        playedUnits.filter(item => item.accuracy === minAcc).forEach(item => weakSet.add(item.unit));
+      }
+    }
+
+    return { statsByUnit, weakSet };
+  }
+
+  function renderTimeAttackUI() {
+    const panel = document.getElementById('pg-timeattack-container');
+    if (!panel) return;
+
+    const dexCount = Array.isArray(currentUser && currentUser.captured_ids)
+      ? currentUser.captured_ids.length
+      : 0;
+
+    if (dexCount < TIMEATTACK_UNLOCK_DEX) {
+      panel.innerHTML = `
+        <div style="padding:12px; background:#16213e; border:1.5px solid #4cc9f0; border-radius:8px; color:#e0fbfc; font-size:11px;">
+          <div style="font-weight:bold; color:#ffd166; margin-bottom:4px;">🔒 Phase 3 타임어택 챌린지 (도감 ${TIMEATTACK_UNLOCK_DEX}마리 해금)</div>
+          <div>현재 도감 수집: <b>${dexCount} / ${TIMEATTACK_UNLOCK_DEX}마리</b></div>
+          <div style="margin-top:4px; color:#a8b2d1;">포켓몬을 ${TIMEATTACK_UNLOCK_DEX}마리 이상 모으면 매일 1회(KST 00:00 초기화) 도전할 수 있습니다.</div>
+        </div>
+      `;
+      return;
+    }
+
+    if (timeAttackState.active) {
+      renderTimeAttackBattleView(panel);
+      return;
+    }
+
+    if (timeAttackState.finished && !timeAttackState.rewardClaimed) {
+      renderTimeAttackRewardView(panel);
+      return;
+    }
+
+    const usedToday = hasUsedTimeAttackToday();
+    const unitEntries = buildUnitMapIndex();
+    const { statsByUnit, weakSet } = evaluateWeakUnits(unitEntries);
+
+    if (!timeAttackState.selectedUnit && unitEntries.length > 0) {
+      timeAttackState.selectedUnit = unitEntries[0].unit;
+    }
+
+    const unitButtonsHtml = unitEntries.map(u => {
+      const isSelected = u.unit === timeAttackState.selectedUnit;
+      const isWeak = weakSet.has(u.unit);
+      const st = statsByUnit.get(u.unit);
+      const accText = (st && st.attempts > 0)
+        ? `정답률 ${Math.round(st.accuracy)}% (${st.correct}/${st.attempts})`
+        : '풀이 기록 없음';
+      return `
+        <button type="button"
+          onclick="selectTimeAttackUnit('${u.unit.replace(/'/g, "\\'")}')"
+          style="text-align:left; padding:7px 9px; border-radius:6px; border:1.5px solid ${isSelected ? '#ffd166' : '#3a506b'}; background:${isSelected ? '#243b55' : '#16213e'}; color:#fff; font-size:10.5px; cursor:pointer;">
+          <div style="font-weight:bold;">
+            ${u.unit}
+            ${isWeak ? '<span style="background:#e63946; color:#fff; padding:1px 5px; border-radius:4px; font-size:9px; margin-left:4px;">⚠️ 취약단원</span>' : ''}
+          </div>
+          <div style="font-size:9px; color:#a8b2d1; margin-top:2px;">${accText}</div>
+        </button>
+      `;
+    }).join('');
+
+    const diffButtonsHtml = ['하', '중', '상'].map(d => {
+      const active = timeAttackState.selectedDiff === d;
+      return `
+        <button type="button"
+          onclick="selectTimeAttackDiff('${d}')"
+          style="flex:1; padding:6px; border-radius:6px; border:1.5px solid ${active ? '#06d6a0' : '#3a506b'}; background:${active ? '#1b4332' : '#16213e'}; color:#fff; font-size:10.5px; font-weight:bold; cursor:pointer;">
+          난이도 ${d}
+        </button>
+      `;
+    }).join('');
+
+    panel.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:8px; color:#e0fbfc; font-size:10.5px;">
+        <div style="background:#1b263b; border:1.5px solid #4cc9f0; border-radius:6px; padding:8px 10px;">
+          <div style="font-weight:bold; color:#ffd166;">⏱️ 단원 선택형 Phase 3 타임어택 (120초)</div>
+          <div style="color:#a8b2d1; margin-top:2px;">
+            매일 00:00(KST) 초기화 · 120초 완주 시 횟수 차감 · 틀린 문제는 1회만 큐 맨 뒤로 재도전 · 오답제거 불가
+          </div>
+        </div>
+        <div style="font-weight:bold; color:#90e0ef;">1. 단원 선택</div>
+        <div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; max-height:150px; overflow-y:auto;">
+          ${unitButtonsHtml || '<div style="color:#a8b2d1;">Maps 시트에 단원 데이터가 없습니다.</div>'}
+        </div>
+        <div style="font-weight:bold; color:#90e0ef;">2. 난이도 선택</div>
+        <div style="display:flex; gap:6px;">${diffButtonsHtml}</div>
+        <button type="button"
+          ${usedToday || !timeAttackState.selectedUnit ? 'disabled' : ''}
+          onclick="startTimeAttackChallenge()"
+          style="padding:9px; border-radius:6px; border:none; font-weight:bold; font-size:11px; cursor:${usedToday ? 'not-allowed' : 'pointer'}; background:${usedToday ? '#495057' : '#06d6a0'}; color:${usedToday ? '#ced4da' : '#0b132b'};">
+          ${usedToday ? '✅ 오늘 타임어택 완료 (내일 00:00 초기화)' : '🚀 120초 타임어택 시작하기'}
+        </button>
+      </div>
+    `;
+  }
+
+  function selectTimeAttackUnit(unitName) {
+    timeAttackState.selectedUnit = unitName;
+    renderTimeAttackUI();
+  }
+
+  function selectTimeAttackDiff(diffName) {
+    timeAttackState.selectedDiff = diffName;
+    renderTimeAttackUI();
+  }
+
+  function buildTimeAttackPool(unitName, diffName) {
+    const unitEntries = buildUnitMapIndex();
+    const uEntry = unitEntries.find(u => u.unit === unitName);
+    const targetMaps = new Set();
+
+    if (uEntry) {
+      const diffSet = uEntry.byDiff[diffName];
+      if (diffSet && diffSet.size > 0) {
+        diffSet.forEach(id => targetMaps.add(id));
+      } else {
+        uEntry.mapIds.forEach(id => targetMaps.add(id));
+      }
+    }
+
+    const phase3Q = getTaQuestionsList().filter(q => {
+      const phaseNum = Number(q.phase);
+      const qMap = String(q.map_id || q.zone || q.zone_tag || '').trim().toLowerCase();
+      return phaseNum === 3 && (targetMaps.size === 0 || targetMaps.has(qMap));
+    });
+
+    const src = phase3Q.length > 0
+      ? phase3Q
+      : getTaQuestionsList().filter(q => Number(q.phase) === 3);
+
+    const shuffled = [...src];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  }
+
+  function startTimeAttackChallenge() {
+    if (hasUsedTimeAttackToday()) {
+      showToast("오늘 타임어택 기회는 이미 완료되었습니다.");
+      return;
+    }
+    const unitEntries = buildUnitMapIndex();
+    const { weakSet } = evaluateWeakUnits(unitEntries);
+    const unit = timeAttackState.selectedUnit || (unitEntries[0] && unitEntries[0].unit) || '';
+    const diff = timeAttackState.selectedDiff || '하';
+    const pool = buildTimeAttackPool(unit, diff);
+
+    if (!pool.length) {
+      showToast("출제 가능한 Phase 3 문제가 없습니다.");
+      return;
+    }
+
+    if (timeAttackState.timerId) clearInterval(timeAttackState.timerId);
+
+    timeAttackState = {
+      active: true,
+      selectedUnit: unit,
+      selectedDiff: diff,
+      isWeakUnit: weakSet.has(unit),
+      timeLeft: TIMEATTACK_DURATION_SEC,
+      timerId: null,
+      correctCount: 0,
+      solvedCount: 0,
+      pool,
+      retryQueue: [],
+      retriedQids: new Set(),
+      currentQ: null,
+      finished: false,
+      rewardClaimed: false
+    };
+
+    pickNextTimeAttackQuestion();
+    renderTimeAttackUI();
+
+    timeAttackState.timerId = setInterval(() => {
+      if (!timeAttackState.active) {
+        clearInterval(timeAttackState.timerId);
+        return;
+      }
+      timeAttackState.timeLeft -= 1;
+      const timerEl = document.getElementById('ta-timer-badge');
+      if (timerEl) timerEl.textContent = `⏳ ${timeAttackState.timeLeft}초`;
+
+      if (timeAttackState.timeLeft <= 0) {
+        finishTimeAttackChallenge();
+      }
+    }, 1000);
+  }
+
+  function pickNextTimeAttackQuestion() {
+    if (timeAttackState.pool.length > 0) {
+      timeAttackState.currentQ = timeAttackState.pool.shift();
+      return;
+    }
+    if (timeAttackState.retryQueue.length > 0) {
+      timeAttackState.currentQ = timeAttackState.retryQueue.shift();
+      return;
+    }
+    timeAttackState.pool = buildTimeAttackPool(timeAttackState.selectedUnit, timeAttackState.selectedDiff);
+    timeAttackState.currentQ = timeAttackState.pool.shift() || null;
+  }
+
+  function answerTimeAttackQuestion(chosenIdx) {
+    if (!timeAttackState.active || !timeAttackState.currentQ) return;
+    const rawQ = timeAttackState.currentQ;
+    const parsed = (typeof parseSingleQuestionRow === 'function') ? parseSingleQuestionRow(rawQ) : rawQ;
+    const qid = String(rawQ.qid || rawQ.battle_id || rawQ.id || timeAttackState.solvedCount).trim();
+    const correctIdx = Number(parsed.ans ?? parsed.answerIndex ?? parsed.answer ?? 0);
+    const isCorrect = Number(chosenIdx) === correctIdx;
+
+    if (!currentUser.inventory) currentUser.inventory = {};
+    if (!currentUser.inventory.q_stats) currentUser.inventory.q_stats = {};
+    const prev = Array.isArray(currentUser.inventory.q_stats[qid]) ? currentUser.inventory.q_stats[qid] : [0, 0];
+    currentUser.inventory.q_stats[qid] = [
+      (Number(prev[0]) || 0) + 1,
+      (Number(prev[1]) || 0) + (isCorrect ? 0 : 1)
+    ];
+
+    timeAttackState.solvedCount += 1;
+
+    if (isCorrect) {
+      timeAttackState.correctCount += 1;
+      showToast("✅ 정답!");
+    } else {
+      if (!timeAttackState.retriedQids.has(qid)) {
+        timeAttackState.retriedQids.add(qid);
+        timeAttackState.retryQueue.push(rawQ);
+      }
+      showToast("❌ 오답! 재도전 대기열 뒤로 이동했습니다.");
+    }
+
+    pickNextTimeAttackQuestion();
+    renderTimeAttackUI();
+  }
+
+  function abortTimeAttackChallenge() {
+    if (timeAttackState.timerId) clearInterval(timeAttackState.timerId);
+    timeAttackState.active = false;
+    timeAttackState.finished = false;
+    timeAttackState.rewardClaimed = false;
+    showToast("중도 종료되어 일일 도전 횟수가 차감되지 않았습니다.");
+    renderTimeAttackUI();
+  }
+
+  function finishTimeAttackChallenge() {
+    if (timeAttackState.timerId) clearInterval(timeAttackState.timerId);
+    timeAttackState.active = false;
+    timeAttackState.finished = true;
+    timeAttackState.rewardClaimed = false;
+    renderTimeAttackUI();
+  }
+
+  function renderTimeAttackBattleView(panel) {
+    const rawQ = timeAttackState.currentQ;
+    const q = (typeof parseSingleQuestionRow === 'function' && rawQ) ? parseSingleQuestionRow(rawQ) : (rawQ || {});
+    const choices = Array.isArray(q.opts)
+      ? q.opts
+      : (Array.isArray(q.choices) ? q.choices : [q.opt1, q.opt2, q.opt3, q.opt4].filter(v => v !== undefined && v !== null && v !== ''));
+
+    const btnsHtml = choices.map((c, idx) => `
+      <button type="button" onclick="answerTimeAttackQuestion(${idx})"
+        style="padding:8px; border-radius:6px; border:1.5px solid #4cc9f0; background:#1d3557; color:#fff; font-size:10.5px; text-align:left; cursor:pointer;">
+        ${idx + 1}. ${(typeof formatMathText === 'function') ? formatMathText(String(c)) : c}
+      </button>
+    `).join('');
+
+    const qTextRaw = q.desc || q.question || q.prompt || '문제를 불러오는 중...';
+    const qText = (typeof formatMathText === 'function') ? formatMathText(qTextRaw) : qTextRaw;
+
+    panel.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:8px; color:#fff; font-size:10.5px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; background:#1b263b; padding:6px 10px; border-radius:6px;">
+          <span><b>${timeAttackState.selectedUnit}</b> (${timeAttackState.selectedDiff}) · 정답 <b>${timeAttackState.correctCount}</b>개</span>
+          <span id="ta-timer-badge" style="color:#ffd166; font-weight:bold;">⏳ ${timeAttackState.timeLeft}초</span>
+        </div>
+        <div style="background:#16213e; padding:10px; border-radius:6px; border:1px solid #3a506b; line-height:1.45;">
+          ${qText}
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px;">${btnsHtml}</div>
+        <button type="button" onclick="abortTimeAttackChallenge()"
+          style="align-self:flex-end; padding:4px 8px; border-radius:5px; border:1px solid #adb5bd; background:transparent; color:#ced4da; font-size:9.5px; cursor:pointer;">
+          중도 종료 (횟수 미차감)
+        </button>
+      </div>
+    `;
+  }
+
+  function calcTimeAttackRewardBundle() {
+    const diff = timeAttackState.selectedDiff;
+    const c = timeAttackState.correctCount;
+    const weak = timeAttackState.isWeakUnit;
+
+    const baseBp = diff === '상' ? 10 : (diff === '중' ? 7 : 4);
+    const perCandy = diff === '상' ? 3 : (diff === '중' ? 2 : 1);
+    const perBp = diff === '상' ? 4 : (diff === '중' ? 3 : 2);
+
+    const weakCandyBonus = weak ? (diff === '상' ? 3 : 2) : 0;
+    const weakBpBonus = weak ? 5 : 0;
+
+    return {
+      baseCandy: c * perCandy + weakCandyBonus,
+      baseTotalBp: baseBp + c * perBp + weakBpBonus,
+      pickCandyExtra: (diff === '상' ? 6 : (diff === '중' ? 4 : 2)) + (c >= 5 ? 2 : 0),
+      pickBpExtra: (diff === '상' ? 12 : (diff === '중' ? 8 : 5)) + (weak ? 3 : 0),
+      eggGain: (c >= 5 && diff === '상') ? 2 : 1,
+      friendGain: (diff === '상' ? 15 : (diff === '중' ? 12 : 8)) + (weak ? 5 : 0),
+      giveSweetScent: c >= 4
+    };
+  }
+
+  function renderTimeAttackRewardView(panel) {
+    const b = calcTimeAttackRewardBundle();
+    panel.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:8px; color:#fff; font-size:10.5px;">
+        <div style="background:#1b263b; border:1.5px solid #06d6a0; border-radius:6px; padding:9px;">
+          <div style="font-weight:bold; color:#06d6a0;">🎉 120초 완주 성공!</div>
+          <div style="margin-top:4px;">단원: <b>${timeAttackState.selectedUnit}</b> (${timeAttackState.selectedDiff})${timeAttackState.isWeakUnit ? ' · <b>⚠️ 취약단원 보너스 적용</b>' : ''}</div>
+          <div>정답 수: <b>${timeAttackState.correctCount}문제</b> / 시도 ${timeAttackState.solvedCount}문제</div>
+          <div style="margin-top:4px; color:#ffd166;">기본 지급 예정: 🍬 +${b.baseCandy}개, ⚡ BP +${b.baseTotalBp}</div>
+        </div>
+        <div style="font-weight:bold; color:#90e0ef;">추가 보상 1가지를 선택하세요 (수령 시 오늘 도전 완료 처리)</div>
+        <button type="button" onclick="claimTimeAttackReward('candy')" style="padding:8px; border-radius:6px; border:1.5px solid #ffd166; background:#243b55; color:#fff; text-align:left; cursor:pointer;">
+          🍬 사탕 집중: 추가 사탕 +${b.pickCandyExtra}개
+        </button>
+        <button type="button" onclick="claimTimeAttackReward('bp')" style="padding:8px; border-radius:6px; border:1.5px solid #4cc9f0; background:#243b55; color:#fff; text-align:left; cursor:pointer;">
+          ⚡ BP & 도감 탐색: 추가 BP +${b.pickBpExtra}${b.giveSweetScent ? ' + 달콤한향기(sweet_scent) 1개' : ''}
+        </button>
+        <button type="button" onclick="claimTimeAttackReward('nurture')" style="padding:8px; border-radius:6px; border:1.5px solid #06d6a0; background:#243b55; color:#fff; text-align:left; cursor:pointer;">
+          🥚 육성 가속: 부화 게이지 +${b.eggGain} & 파트너 친밀도 +${b.friendGain}
+        </button>
+      </div>
+    `;
+  }
+
+  function claimTimeAttackReward(choiceType) {
+    if (!timeAttackState.finished || timeAttackState.rewardClaimed) return;
+    const b = calcTimeAttackRewardBundle();
+    if (!currentUser.inventory) currentUser.inventory = {};
+
+    let totalCandy = b.baseCandy;
+    let totalBp = b.baseTotalBp;
+    let extraDesc = '';
+
+    if (choiceType === 'candy') {
+      totalCandy += b.pickCandyExtra;
+      extraDesc = `추가 사탕 +${b.pickCandyExtra}`;
+    } else if (choiceType === 'bp') {
+      totalBp += b.pickBpExtra;
+      extraDesc = `추가 BP +${b.pickBpExtra}`;
+      if (b.giveSweetScent) {
+        currentUser.inventory.sweet_scent = (Number(currentUser.inventory.sweet_scent) || 0) + 1;
+        extraDesc += ' + sweet_scent 1개';
+      }
+    } else {
+      currentUser.inventory.egg_progress = (Number(currentUser.inventory.egg_progress) || 0) + b.eggGain;
+      currentUser.inventory.friendship = (Number(currentUser.inventory.friendship) || 0) + b.friendGain;
+      extraDesc = `부화 게이지 +${b.eggGain}, 친밀도 +${b.friendGain}`;
+    }
+
+    currentUser.candy_count = (Number(currentUser.candy_count) || 0) + totalCandy;
+    currentUser.inventory.bp = (Number(currentUser.inventory.bp) || 0) + totalBp;
+    currentUser.inventory.last_timeattack_date = getTaKstDateStr();
+
+    timeAttackState.rewardClaimed = true;
+    timeAttackState.finished = false;
+
+    if (typeof updateHud === 'function') updateHud();
+    if (typeof saveGameData === 'function') saveGameData();
+    showToast(`🎁 타임어택 보상 수령! (🍬 +${totalCandy}, ⚡ +${totalBp}, ${extraDesc})`);
+    renderTimeAttackUI();
   }
 
   // 기존 전당 호출 함수 호환 유지
@@ -9214,9 +9736,10 @@ function startAdventure() {
         }
 
         // 🌟 1. 시트의 Maps 탭 메타 정보를 읽어 GOLD_MAPS 동적 갱신 및 safe_tiles 등록
-        if (worldData.mapMeta && worldData.mapMeta.length > 0) {
+        window.mapMeta = Array.isArray(worldData.mapMeta) ? worldData.mapMeta : [];
+        if (window.mapMeta.length > 0) {
           const biomeAliasMap = { 'city': 'electric', 'sky_city': 'sky', 'dragon': 'sky' };
-          worldData.mapMeta.forEach(m => {
+          window.mapMeta.forEach(m => {
             const key = String(m.map_id).trim();
             const lowerKey = key.toLowerCase();
             const safeSetting = m.safe_tiles || m.safe_chars || m.안전타일 || '';
@@ -9230,6 +9753,8 @@ function startAdventure() {
               GOLD_MAPS[k].biome = normalizedBiome;
               GOLD_MAPS[k].default_floor = String(m.default_floor || '').trim(); // 🌟 시트 기본 바닥 타일 연동
               GOLD_MAPS[k].safe_tiles = safeSetting; // 🌟 몬스터 미등장 안전 타일 바인딩
+              GOLD_MAPS[k].unit = String(m.unit || m['단원'] || '').trim(); // 🌟 타임어택 단원 연동
+              GOLD_MAPS[k].difficulty = String(m.difficulty || m['난이도'] || '').trim(); // 🌟 타임어택 난이도 연동
               GOLD_MAPS[k].spawn = { x: Number(m.spawn_x) || 12, y: Number(m.spawn_y) || 9 };
             });
           });
@@ -10732,8 +11257,37 @@ function evaluateSecretQuestTarget(q) {
     return { curVal: cur, maxVal: targetVal, isCompleted: cur >= targetVal, handled: true };
   }
 
+  const inv = currentUser.inventory || {};
+
+  // 🌟 1. 대표 파트너 친밀도 달성 (최대 255)
+  if (tType === 'friendship_max') {
+    const cur = Number(inv.friendship) || 0;
+    return { curVal: cur, maxVal: targetVal, isCompleted: cur >= targetVal, handled: true };
+  }
+
+  // 🌟 2. 단일 파트너 최고 동행 문제 풀이 수 달성
+  if (tType === 'partner_solve_max') {
+    const solvesObj = inv.partner_solves || {};
+    const cur = Object.values(solvesObj).reduce((max, v) => Math.max(max, Number(v) || 0), 0);
+    return { curVal: cur, maxVal: targetVal, isCompleted: cur >= targetVal, handled: true };
+  }
+
+  // 🌟 3. 배틀타워 최고 연승 기록 달성
+  if (tType === 'tower_streak') {
+    const cur = Number(inv.bt_best_streak) || 0;
+    return { curVal: cur, maxVal: targetVal, isCompleted: cur >= targetVal, handled: true };
+  }
+
+  // 🌟 4. 3성(★★★) 완성 포켓몬 보유 수 달성
+  if (tType === 'star3_total') {
+    const starsObj = inv.stars || {};
+    const cur = Object.values(starsObj).filter(s => Number(s) >= 3).length;
+    return { curVal: cur, maxVal: targetVal, isCompleted: cur >= targetVal, handled: true };
+  }
+
   return { handled: false };
 }
+
 
 const STEP_STORY_BRIEFINGS = {
  1: "🏜️ [1장 모래 사막] 고대 유적의 모래폭풍 속에서 노이즈 반응이 감지되었다! 모래 사막에서 땅·바위·강철 포켓몬을 조사해 관장 오일러에게 도전하거라.",
