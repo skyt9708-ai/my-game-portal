@@ -4107,13 +4107,14 @@ function updateMovement(dt) {
  const SPECIAL_100K_OFFSET = 100000;
 
  function isGiantMonsterId(monId) {
- const n = Number(monId);
- return Number.isFinite(n) && n >= GIANT_ID_OFFSET && n < SPECIAL_100K_OFFSET;
+ const n = Math.floor(Number(monId));
+ if (!Number.isFinite(n) || n < GIANT_ID_OFFSET) return false;
+ if (n >= GIANT_ID_OFFSET && n < SPECIAL_100K_OFFSET) return true;
+ return n >= (SPECIAL_100K_OFFSET + GIANT_ID_OFFSET);
  }
 
  function toGiantMonsterId(baseId) {
  const n = Math.floor(Number(baseId)) || 143;
- if (n >= SPECIAL_100K_OFFSET) return n;
  return isGiantMonsterId(n) ? n : (GIANT_ID_OFFSET + n);
  }
 
@@ -4122,7 +4123,6 @@ function updateMovement(dt) {
  return isGiantMonsterId(n) ? (n - GIANT_ID_OFFSET) : n;
  }
 
- // 🌟 거대 포켓몬(10000~89999) 변색 정보 조회 헬퍼
  // 🌟 거대 포켓몬(10000~89999) 변색 정보 조회 헬퍼
 function getGiantShinyVariant(monId) {
  const numId = Number(monId);
