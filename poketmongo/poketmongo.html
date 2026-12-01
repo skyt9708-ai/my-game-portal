@@ -458,6 +458,15 @@
     margin-top: 4px;
     align-items: stretch;
   }
+  .dex-card span {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .dex-btn-grid button {
+    font-size: 7.5px;
+    padding: 2px 2px;
+    letter-spacing: -0.3px;
+  }
   .evolve-btn, .reinforce-btn, .partner-btn, .partner-badge {
     display: flex; align-items: center; justify-content: center;
     min-height: 22px; padding: 2px 3px; margin: 0;
@@ -4201,20 +4210,29 @@ function updateMovement(dt) {
  const GIANT_ID_OFFSET = 10000;
  const SPECIAL_100K_OFFSET = 100000;
 
+ function normalizeSpecialMonId(monId) {
+ const n = Number(monId);
+ if (!Number.isFinite(n)) return 0;
+ // 🌟 과거 버그로 100180.2 -> 90180.2 로 저장된 ID를 100180.2 로 자동 복원
+ if (n >= 90000 && n < SPECIAL_100K_OFFSET) {
+ return Number((n + GIANT_ID_OFFSET).toFixed(1));
+ }
+ return n;
+ }
+
  function isGiantMonsterId(monId) {
- const n = Math.floor(Number(monId));
- if (!Number.isFinite(n) || n < GIANT_ID_OFFSET) return false;
- if (n >= GIANT_ID_OFFSET && n < SPECIAL_100K_OFFSET) return true;
- return n >= (SPECIAL_100K_OFFSET + GIANT_ID_OFFSET);
+ const n = normalizeSpecialMonId(monId);
+ return Number.isFinite(n) && n >= GIANT_ID_OFFSET && n < SPECIAL_100K_OFFSET;
  }
 
  function toGiantMonsterId(baseId) {
- const n = Math.floor(Number(baseId)) || 143;
+ const n = Math.floor(normalizeSpecialMonId(baseId)) || 143;
+ if (n >= SPECIAL_100K_OFFSET) return n;
  return isGiantMonsterId(n) ? n : (GIANT_ID_OFFSET + n);
  }
 
  function toBaseMonsterId(monId) {
- const n = Math.floor(Number(monId)) || 0;
+ const n = Math.floor(normalizeSpecialMonId(monId)) || 0;
  return isGiantMonsterId(n) ? (n - GIANT_ID_OFFSET) : n;
  }
 
@@ -4232,7 +4250,7 @@ function getGiantShinyVariant(monId) {
 
  // 도감 번호 포맷터 (7 -> "No.007", 10143 -> "No.G-143", 100197 -> "No.100197")
  function formatDexNo(monId) {
- const numId = Number(monId);
+ const numId = normalizeSpecialMonId(monId);
  if (isGiantMonsterId(numId)) {
  const gBase = toBaseMonsterId(numId);
  const gVar = getGiantShinyVariant(numId);
@@ -4244,6 +4262,19 @@ function getGiantShinyVariant(monId) {
  const dec = Math.round((numId - baseId) * 10);
  const baseStr = numId >= SPECIAL_100K_OFFSET ? String(baseId) : String(baseId).padStart(3, '0');
  return dec > 0 ? `No.${baseStr}.${dec}` : `No.${baseStr}`;
+ }
+
+ // 🌟 도감 카드 · 배틀 · 전당 공용 스프라이트 URL 결정 헬퍼 (100,000번대 및 변색 ID 대응)
+ function resolveMonsterSpriteUrl(monObj, rawId) {
+ const normId = normalizeSpecialMonId(rawId);
+ const intId = Math.floor(normId);
+ const baseId = toBaseMonsterId(intId);
+ const found = monObj || monsterPool.find(m => Number(m.id) === baseId || Number(m.id) === intId);
+ if (found && found.sprite && String(found.sprite).trim() !== '') {
+ return String(found.sprite).trim();
+ }
+ const fallbackDex = baseId >= SPECIAL_100K_OFFSET ? (baseId % 1000 || 25) : baseId;
+ return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${fallbackDex}.png`;
  }
 
   // 가중치 기반 랜덤 이로치 변색 1종 추첨
