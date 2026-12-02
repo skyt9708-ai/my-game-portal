@@ -1938,15 +1938,18 @@
           <b style="color:#d90429;">⚠️ 학번 · 이름 입력 유의사항</b><br>
           • 반드시 <b>본인 학번 5자리(예: 10301)</b>와 <b>실명</b>을 띄어쓰기 없이 정확히 입력하세요.<br>
           • 오입력 시 기존 모험 기록이 불러와지지 않거나 랭킹 집계가 누락됩니다.<br>
-          • ⚠️업데이트가 있으니 반드시 새로고침 하시오.⚠️
         </div>
 
         <input type="text" id="input-std-id" class="retro-input" placeholder="학번 5자리 (예: 10301)" maxlength="10">
         <input type="text" id="input-std-name" class="retro-input" placeholder="이름 실명 (예: 홍길동)" maxlength="8">
+        <button type="button" onclick="forcePatchReloadWithReward()" style="width:100%; padding:8px; margin-top:4px; background:#2a9d8f; color:#fff; font-size:12px; font-weight:bold; border:2px solid #1b4332; border-radius:4px; cursor:pointer;">
+          🔄 최신 패치 새로고침 (일일 🍬+3 보상)
+        </button>
         <button class="retro-btn" onclick="startAdventure()">모험 출발 (START)</button>
 
         <div style="margin-top:8px; font-size:9px; color:#6c757d; line-height:1.35;">
-          💡 <b>Chrome · Safari</b> 브라우저 권장 / 태블릿·스마트폰 <b>가로모드</b> 지원
+          💡 <b>Chrome · Safari</b> 브라우저 권장 / 태블릿·스마트폰 <b>가로모드</b> 지원<br>
+          <span id="client-ver-badge" style="color:#457b9d; font-weight:bold;"></span>
         </div>
       </div>
     </div>
@@ -8785,11 +8788,13 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       refreshBtn.disabled = true;
     }
 
+    const myClassId = String(currentUser.student_id || "").trim().slice(0, 3);
+
     // 1차 시도: POST action: "leaderboard" 요청, 실패 시 GET 요청(전체 데이터 덤프)으로 2차 시도
     fetch(GAS_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ action: "leaderboard" })
+      body: JSON.stringify({ action: "leaderboard", class_id: myClassId })
     })
     .then(r => r.json())
     .then(data => {
@@ -8798,6 +8803,13 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         list = data.leaderboard;
       } else if (data && Array.isArray(data.users)) {
         list = data.users;
+      }
+
+      if (data && data.raid_mvp && data.raid_mvp !== "-") {
+        window.classRaidMvpCache = data.raid_mvp;
+      }
+      if (data && data.raid_last_hit && data.raid_last_hit !== "-") {
+        window.classRaidLastHitCache = data.raid_last_hit;
       }
 
       if (list && list.length > 0) {
@@ -8904,14 +8916,20 @@ const qList = Array.isArray(u.cleared_quests) ? u.cleared_quests : [];
       questMvpElem.innerText = "열심히 탐험 중!";
     }
 
-    // ② 레이드 협동왕: 누적 최다 대미지 기여자(activeRaidData.mvp) 우선 표시, 없으면 last_hit 대체
+    // ② 레이드 협동왕: 서버에서 집계한 학급 누적 최다 대미지 기여자 우선 표시
   if (raidMvpElem) {
+    const classMvp = window.classRaidMvpCache;
     const hasMvp = typeof activeRaidData === 'object' && activeRaidData && activeRaidData.mvp && activeRaidData.mvp !== '-';
-    const hasLastHit = typeof activeRaidData === 'object' && activeRaidData && activeRaidData.last_hit && activeRaidData.last_hit !== '-';
-    if (hasMvp) {
+    const hasLastHit = (typeof activeRaidData === 'object' && activeRaidData && activeRaidData.last_hit && activeRaidData.last_hit !== '-')
+      ? activeRaidData.last_hit
+      : window.classRaidLastHitCache;
+
+    if (classMvp && classMvp !== '-') {
+      raidMvpElem.innerHTML = `👑 <b>${classMvp}</b>`;
+    } else if (hasMvp) {
       raidMvpElem.innerHTML = `👑 <b>${activeRaidData.mvp}</b>`;
-    } else if (hasLastHit) {
-      raidMvpElem.innerHTML = `💥 <b>${activeRaidData.last_hit}</b>`;
+    } else if (hasLastHit && hasLastHit !== '-') {
+      raidMvpElem.innerHTML = `💥 <b>${hasLastHit}</b>`;
     } else {
       raidMvpElem.innerText = "보스 토벌 도전 중!";
     }
@@ -10200,7 +10218,53 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
   // =======================================================
   // [7] 시트 연동 및 시스템 HUD
   // =======================================================
-function startAdventure() {
+const CLIENT_VERSION = "2026.12.02.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 동일하게 맞추세요
+  let lastPageLoadedAt = Date.now();
+
+  // 캐시를 무시하고 URL에 ?v=타임스탬프를 붙여 강제 새로고침
+  function forceReloadLatestPage(withRewardFlag = false) {
+    if (withRewardFlag) {
+      sessionStorage.setItem('pkm_patch_reload_reward', '1');
+    }
+    const baseUrl = window.location.href.split('?')[0].split('#')[0];
+    window.location.replace(`${baseUrl}?v=${Date.now()}`);
+  }
+
+  // 로그인 화면 [🔄 최신 패치 새로고침] 버튼 핸들러 (학번·이름 입력값 임시 보존 후 리로드)
+  function forcePatchReloadWithReward() {
+    const idVal = (document.getElementById('input-std-id')?.value || '').trim();
+    const nameVal = (document.getElementById('input-std-name')?.value || '').trim();
+    if (idVal) sessionStorage.setItem('pkm_tmp_login_id', idVal);
+    if (nameVal) sessionStorage.setItem('pkm_tmp_login_name', nameVal);
+    forceReloadLatestPage(true);
+  }
+
+  // 페이지 로드 시 임시 입력값 복원 및 버전 표기
+  window.addEventListener('DOMContentLoaded', () => {
+    const verEl = document.getElementById('client-ver-badge');
+    if (verEl) verEl.innerText = `Build: ${CLIENT_VERSION}`;
+    const savedId = sessionStorage.getItem('pkm_tmp_login_id');
+    const savedName = sessionStorage.getItem('pkm_tmp_login_name');
+    if (savedId && document.getElementById('input-std-id')) {
+      document.getElementById('input-std-id').value = savedId;
+    }
+    if (savedName && document.getElementById('input-std-name')) {
+      document.getElementById('input-std-name').value = savedName;
+    }
+  });
+
+  // 학생들이 어제 열어둔 탭을 백그라운드에서 다시 열었을 때 자동 새로고침 유도
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const elapsedHours = (Date.now() - lastPageLoadedAt) / (1000 * 60 * 60);
+    const loginModal = document.getElementById('login-modal');
+    const isOnLoginScreen = loginModal && loginModal.style.display !== 'none';
+    if (isOnLoginScreen && elapsedHours >= 1) {
+      forceReloadLatestPage(false);
+    }
+  });
+
+  function startAdventure() {
     const startBtn = document.querySelector('#login-modal .retro-btn');
     if (startBtn && startBtn.disabled) return; // 이미 로그인 진행 중이면 중복 클릭 무시
 
@@ -10241,6 +10305,16 @@ function startAdventure() {
     // 🌟 타임아웃 없이 구글 시트 데이터가 100% 넘어올 때까지 대기
     Promise.all([userPromise, worldPromise])
       .then(([userData, worldData]) => {
+        // 🌟 0) 서버 최신 버전과 현재 HTML 버전이 다르면 즉시 캐시 우회 강제 새로고침
+        const serverVer = String((userData && userData.client_version) || (worldData && worldData.client_version) || '').trim();
+        if (serverVer && serverVer !== CLIENT_VERSION) {
+          sessionStorage.setItem('pkm_tmp_login_id', id);
+          sessionStorage.setItem('pkm_tmp_login_name', name);
+          alert(`🔄 새로운 게임 업데이트(${serverVer})가 감지되었습니다!\n확인을 누르면 최신 버전으로 자동 새로고침됩니다.`);
+          forceReloadLatestPage(false);
+          return;
+        }
+
         // 🌟 서버에서 관리자 인증 통과 시 교사용 대시보드로 즉시 전환
         if (userData && userData.status === 'success' && userData.role === 'admin' && userData.admin_token) {
           sessionStorage.setItem('pkm_admin_token', userData.admin_token);
@@ -10492,6 +10566,28 @@ function startAdventure() {
         player.fromX = targetX; player.fromY = targetY;
         player.toX = targetX; player.toY = targetY;
         player.realX = targetX * DISPLAY_TILE; player.realY = targetY * DISPLAY_TILE;
+
+        // 🌟 [🔄 최신 패치 새로고침] 버튼을 눌러 들어온 경우 일일 1회 사탕 +3개 보상 지급
+        if (sessionStorage.getItem('pkm_patch_reload_reward') === '1') {
+          sessionStorage.removeItem('pkm_patch_reload_reward');
+          const todayStr = (typeof getKSTDateStr === 'function') ? getKSTDateStr() : new Date().toISOString().slice(0, 10);
+          if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
+            currentUser.inventory = {};
+          }
+          if (currentUser.inventory.patch_reward_date !== todayStr) {
+            currentUser.inventory.patch_reward_date = todayStr;
+            currentUser.candy_count = (Number(currentUser.candy_count) || 0) + 3;
+            saveGameData();
+            setTimeout(() => {
+              if (typeof playRetroSound === 'function') playRetroSound('fanfare');
+              if (typeof showToast === 'function') showToast("🎁 최신 패치 새로고침 완료! 일일 보너스 사탕 +3개 획득!");
+            }, 950);
+          } else {
+            setTimeout(() => {
+              if (typeof showToast === 'function') showToast("✅ 최신 버전으로 새로고침 완료! (오늘 보상은 이미 수령함)");
+            }, 950);
+          }
+        }
 
         updateHud();
         renderScene();
