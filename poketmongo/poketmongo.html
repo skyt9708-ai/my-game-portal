@@ -68,13 +68,19 @@
     align-items: center;
     justify-content: space-between;
     gap: 4px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .hud-row::-webkit-scrollbar {
+    display: none;
   }
   .hud-title-group {
     display: inline-flex;
     align-items: center;
     gap: 3px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
   .hud-action-group {
     display: inline-flex;
@@ -487,12 +493,12 @@
     letter-spacing: -0.3px;
   }
   .evolve-btn, .reinforce-btn, .partner-btn, .partner-badge {
-    display: flex; align-items: center; justify-content: center;
-    min-height: 22px; padding: 2px 3px; margin: 0;
-    font-size: 8px; font-weight: bold; line-height: 1.1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 24px; padding: 2px 3px; margin: 0;
+    font-size: 8px; font-weight: bold; line-height: 1.15;
     border: 1px solid #111; border-radius: 3px;
     width: 100%; text-align: center; box-sizing: border-box;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    white-space: normal; word-break: keep-all;
   }
   .evolve-btn    { background: #2a9d8f; color: #fff; cursor: pointer; }
   .reinforce-btn { background: #e76f51; color: #fff; cursor: pointer; }
@@ -1217,12 +1223,15 @@
   #shop-modal, #bag-modal {
     position: absolute; inset: 0; background: rgba(8, 10, 16, 0.95);
     display: none; flex-direction: column; justify-content: center; align-items: center;
-    z-index: 150; padding: 14px;
+    z-index: 150; padding: 10px 12px; box-sizing: border-box;
   }
   .shop-card, .bag-card {
     width: 100%; max-width: 360px; background: #141824; border: 3px solid #ffd166;
-    border-radius: 8px; padding: 14px 12px; box-shadow: 0 0 25px rgba(255, 209, 102, 0.35);
-    display: flex; flex-direction: column; gap: 8px; max-height: 85vh; animation: popIn 0.3s ease;
+    border-radius: 8px; padding: 10px 12px; box-shadow: 0 0 25px rgba(255, 209, 102, 0.35);
+    display: flex; flex-direction: column; gap: 8px; max-height: 100%; overflow: hidden; animation: popIn 0.3s ease;
+  }
+  .rank-card, .lb-card {
+    max-height: 100% !important;
   }
   .shop-list, .bag-list {
     flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px;
@@ -1602,12 +1611,11 @@
       </div>
     </div>
 
-    <!-- 2줄: 내가 장착한 대표 칭호 2슬롯(전당과 100% 동기화) · 주요 메뉴 버튼 -->
+    <!-- 2줄: 내가 장착한 대표 칭호 2슬롯(클릭 시 칭호 변경) · 주요 메뉴 버튼 -->
     <div class="hud-row">
       <div class="hud-title-group">
         <span id="equipped-badge-slot-0" class="hud-btn" style="border-color:#48cae4; color:#48cae4; cursor:pointer;" onclick="openRankModal()">🌱 비기너</span>
         <span id="equipped-badge-slot-1" class="hud-btn" style="display:none; border-color:#c77dff; color:#e0aaff; cursor:pointer;" onclick="openRankModal()">✨ 칭호 선택</span>
-        <span class="hud-btn" style="border-color:#ffd166; color:#ffd166; cursor:pointer;" onclick="openRankModal()" title="전당·상단바 대표 칭호 2개 장착">🎖️ 칭호</span>
       </div>
       <div class="hud-action-group">
         <span class="hud-btn" style="border-color:#a8dadc; color:#a8dadc; cursor:pointer;" onclick="toggleBagModal(false)">🎒 가방</span>
@@ -1635,15 +1643,17 @@
 
     <!-- 🌟 [개편] 만능 단말기 '포켓기어(Pokégear)' 통합 모달 -->
     <div id="pokegear-modal">
-      <div class="pg-header">
-        <div>
-          <span style="color:#4cc9f0; font-size:13px; font-weight:bold;">📱 POKÉGEAR 단말기</span>
-          <div id="dex-rank-info" style="font-size:9.5px; color:#a8dadc; margin-top:1px;">현재 등급: 비기너 트레이너</div>
+      <div class="pg-header" style="padding:4px 8px; gap:6px;">
+        <div style="min-width:0; flex:1;">
+          <div style="display:flex; align-items:center; gap:5px;">
+            <span style="color:#4cc9f0; font-size:11.5px; font-weight:bold; white-space:nowrap;">📱 POKÉGEAR</span>
+            <span id="dex-rank-info" style="font-size:9px; color:#a8dadc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">현재 등급: 비기너 트레이너</span>
+          </div>
         </div>
-        <div class="pg-status-pills">
-          <span style="background:#252b42; border:1px solid #ffd166; color:#ffd166; padding:2px 6px; border-radius:4px;">🍬 <span id="pg-candy-display">0</span></span>
-          <span style="background:#252b42; border:1px solid #06d6a0; color:#06d6a0; padding:2px 6px; border-radius:4px;">📖 <span id="dex-display">0</span></span>
-          <button id="dex-close-btn" onclick="closePokegear()" style="background:#e63946; color:#fff; border:1px solid #111; padding:3px 8px; font-size:11px; font-weight:bold; cursor:pointer; border-radius:4px;">닫기(X)</button>
+        <div class="pg-status-pills" style="gap:4px; flex-shrink:0;">
+          <span style="background:#252b42; border:1px solid #ffd166; color:#ffd166; padding:2px 5px; border-radius:4px; font-size:9.5px; white-space:nowrap;">🍬<span id="pg-candy-display">0</span></span>
+          <span style="background:#252b42; border:1px solid #06d6a0; color:#06d6a0; padding:2px 5px; border-radius:4px; font-size:9.5px; white-space:nowrap;">📖<span id="dex-display">0</span></span>
+          <button id="dex-close-btn" onclick="closePokegear()" style="background:#e63946; color:#fff; border:1px solid #111; padding:2px 7px; font-size:10px; font-weight:bold; cursor:pointer; border-radius:4px; white-space:nowrap;">닫기(X)</button>
         </div>
       </div>
 
@@ -9519,12 +9529,16 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
           const reinfReady = (currentUser.candy_count >= REINFORCE_COST) && reinfCond.ok;
           const reinforceHtml = (upgLv >= 5)
             ? `<button class="reinforce-btn" style="background:#555; color:#ffd166; cursor:default;" disabled>👑 MAX (+5강)</button>`
-            : `<button class="reinforce-btn" style="${reinfReady ? '' : 'opacity:0.78;'}" onclick="reinforcePokemon(${mon.id})">💪강화(🍬${REINFORCE_COST}·${reinfCond.shortLabel})</button>`;
+            : `<button class="reinforce-btn" style="${reinfReady ? '' : 'opacity:0.78;'}" onclick="reinforcePokemon(${mon.id})" title="강화 조건: ${reinfCond.shortLabel}">
+                 <span>💪+${upgLv + 1}강 🍬${REINFORCE_COST}</span>
+                 <span style="font-size:7px; opacity:0.95;">${reinfCond.ok ? '✅강화가능' : reinfCond.shortLabel}</span>
+               </button>`;
 
           const spanClass = evolveHtml ? 'span-2' : '';
           const isMyPartner = (currentUser.partner_id == mon.id);
+          const fInfo = (typeof getPartnerFriendshipInfo === 'function') ? getPartnerFriendshipInfo() : { val: 0 };
           const partnerHtml = isMyPartner
-            ? `<div class="partner-badge ${spanClass}">👑 대표 파트너</div>`
+            ? `<div class="partner-badge ${spanClass}">👑 대표 파트너 (❤️${fInfo.val}/255)</div>`
             : `<button class="partner-btn ${spanClass}" onclick="setPartnerPokemon(${mon.id})">⭐ 파트너 지정</button>`;
 
           actionGridHtml = `
@@ -9537,6 +9551,9 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
           `;
         }
       }
+
+      const isPartnerCard = isCaught && (currentUser.partner_id == mon.id);
+      const partnerFriendVal = (typeof getPartnerFriendshipInfo === 'function') ? getPartnerFriendshipInfo().val : 0;
 
       card.innerHTML = `
         <!-- [좌측] 54px 컴팩트 사진 박스 (불필요한 여백 최소화) -->
@@ -9563,10 +9580,13 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
             ${isCaught ? `${isShiny ? '✨' : ''}${displayMonName}${upgLv > 0 ? ` <span style="color:#e63946; font-size:9.5px;">+${upgLv}강</span>` : ''}` : '???'}
           </div>
 
-          <!-- 3줄: 수집 상태, 지형/타입 및 동일 포켓몬 누적 수집 횟수 -->
-          <div style="display:flex; align-items:center; justify-content:space-between; font-size:8px; font-weight:bold; color:${isCaught ? '#2a9d8f' : '#777'}; line-height:1;">
+          <!-- 3줄: 수집 상태, 지형/타입, 친밀도(파트너) 및 동일 포켓몬 누적 수집 횟수 -->
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:2px; font-size:8px; font-weight:bold; color:${isCaught ? '#2a9d8f' : '#777'}; line-height:1;">
             <span>${isCaught ? '✅' : '❓'} ${(mon.type || '').toUpperCase()}</span>
-            ${isCaught ? `<span style="background:#e0fbfc; color:#1d3557; border:1px solid #98c1d9; padding:0 3px; border-radius:3px;">×${Math.max(1, (inv.catch_counts && Number(inv.catch_counts[numId])) || 1)}마리</span>` : ''}
+            <div style="display:inline-flex; align-items:center; gap:2px;">
+              ${isPartnerCard ? `<span style="background:#ffe5ec; color:#d90429; border:1px solid #ff758f; padding:0 3px; border-radius:3px;">❤️${partnerFriendVal}</span>` : ''}
+              ${isCaught ? `<span style="background:#e0fbfc; color:#1d3557; border:1px solid #98c1d9; padding:0 3px; border-radius:3px;">×${Math.max(1, (inv.catch_counts && Number(inv.catch_counts[numId])) || 1)}마리</span>` : ''}
+            </div>
           </div>
 
           <!-- 4줄: 수평이 반듯하게 정렬된 2열 버튼 그리드 -->
@@ -9576,6 +9596,8 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
       list.appendChild(card);
     });
   }
+
+
 // 🌟 [포켓몬 GO 접목] 인게임 포켓기어 그림자 포켓몬 복습 정화 엔진 (동형 문항 · 100보 조건 · 1.5초/3초/재셔플)
   let activePurifyMonId = null;
   let activePurifyQuestion = null;
@@ -12656,7 +12678,28 @@ function toggleScratchpad(force) {
   const cvs = document.getElementById('scratchpad-canvas');
   if (cvs) cvs.getContext('2d').clearRect(0, 0, cvs.width, cvs.height);
 }
+// 🌟 가상 패드(펼침/접힘/가로모드) 상태에 맞춰 모든 모달의 하단 안전 여백 자동 동기화
+  function syncModalPadPadding() {
+    const pad = document.getElementById('controller-pad');
+    const wrapper = document.getElementById('gbc-wrapper');
+    const isLandscapeGrid = window.matchMedia('(orientation: landscape) and (max-height: 760px)').matches;
+    const isPadHidden = !pad || (wrapper && wrapper.classList.contains('pad-force-hidden')) || (pad.offsetHeight === 0 && !isLandscapeGrid);
 
+    // 세로모드에서 하단 패드가 펴져 있을 때만 패드 높이만큼 하단 여백 확보
+    const bottomReserve = (!isLandscapeGrid && !isPadHidden && pad)
+      ? Math.max(12, pad.offsetHeight + 8)
+      : 10;
+
+    const modalIds = ['shop-modal', 'bag-modal', 'rank-modal', 'leaderboard-modal', 'pokegear-modal', 'intro-guide-modal'];
+    modalIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.style.paddingBottom = `${bottomReserve}px`;
+    });
+  }
+
+  window.addEventListener('resize', syncModalPadPadding);
+  window.addEventListener('DOMContentLoaded', () => setTimeout(syncModalPadPadding, 80));
 </script>
 </body>
 </html>
