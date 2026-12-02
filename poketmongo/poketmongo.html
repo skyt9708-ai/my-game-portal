@@ -1603,10 +1603,13 @@
     <div class="hud-row">
       <span id="player-title">🎒 TRAINER: -</span>
       <span id="badge-display" onclick="openBadgeStatusModal()" title="5대 체육관 원정 현황 보기" style="font-size:12px; letter-spacing:1px; margin:0 2px; cursor:pointer;"></span>
-      <div style="display:inline-flex; align-items:center; gap:3px; margin-left:auto;">
+      <div style="display:inline-flex; align-items:center; gap:3px; margin-left:auto; flex-shrink:0;">
         <span id="honey-indicator" class="buff-badge honey-badge">🍯 꿀 60s</span>
         <span id="spray-indicator" class="buff-badge spray-badge">🧪 스프레이 30s</span>
         <span id="fever-indicator" class="buff-badge fever-badge">🔥 피버 30s</span>
+        <span id="hud-combo-badge" style="display:none; background:#3b0d11; border:1px solid #ff758f; color:#ffccd5; padding:2px 5px; border-radius:4px; font-weight:bold;">⚡ <span id="combo-display">0</span>연승</span>
+        <span id="hud-egg-badge" onclick="toggleBagModal(false)" title="가방에서 알 부화 확인" style="display:none; background:#1b4332; border:1px solid #52b788; color:#b7e4c7; padding:2px 5px; border-radius:4px; font-weight:bold; cursor:pointer;">🥚 <span id="egg-display">0/10</span></span>
+        <span id="hud-bp-box" style="background:#1e2436; border:1px solid #4cc9f0; color:#4cc9f0; padding:2px 5px; border-radius:4px; font-weight:bold;">🏅 <span id="bp-display">0</span></span>
         <span id="hud-candy-box" style="padding:2px 5px; border-radius:4px; font-weight:bold;">🍬 <span id="candy-display">0</span></span>
       </div>
     </div>
@@ -10935,6 +10938,37 @@ function updateHud() {
  const pgCandyEl = document.getElementById('pg-candy-display');
  if (pgCandyEl) pgCandyEl.innerText = Number(currentUser.candy_count) || 0;
 
+ const invHud = currentUser.inventory || {};
+ const bpEl = document.getElementById('bp-display');
+ if (bpEl) bpEl.innerText = Number(invHud.bp) || 0;
+
+ const eggBadge = document.getElementById('hud-egg-badge');
+ const eggDisp = document.getElementById('egg-display');
+ if (eggBadge && eggDisp) {
+   if (invHud.incubator_active) {
+     const curP = Number(invHud.egg_progress) || 0;
+     const maxP = Number(invHud.egg_max) || 10;
+     eggBadge.style.display = 'inline-flex';
+     eggDisp.innerText = curP >= maxP ? '부화!' : `${curP}/${maxP}`;
+     eggBadge.style.borderColor = curP >= maxP ? '#ffd166' : '#52b788';
+     eggBadge.style.color = curP >= maxP ? '#ffd166' : '#b7e4c7';
+   } else {
+     eggBadge.style.display = 'none';
+   }
+ }
+
+ const comboBadge = document.getElementById('hud-combo-badge');
+ const comboDisp = document.getElementById('combo-display');
+ if (comboBadge && comboDisp) {
+   const curCombo = (typeof comboCount !== 'undefined') ? Number(comboCount) || 0 : 0;
+   if (curCombo >= 2) {
+     comboBadge.style.display = 'inline-flex';
+     comboDisp.innerText = curCombo;
+   } else {
+     comboBadge.style.display = 'none';
+   }
+ }
+
  const dexEl = document.getElementById('dex-display');
  if (dexEl) dexEl.innerText = Array.isArray(currentUser.captured_ids) ? currentUser.captured_ids.length : 0;
 
@@ -12776,22 +12810,16 @@ function toggleScratchpad(force) {
 }
 // 🌟 가상 패드(펼침/접힘/가로모드) 상태에 맞춰 모든 모달의 하단 안전 여백 자동 동기화
   function syncModalPadPadding() {
-    const pad = document.getElementById('controller-pad');
-    const wrapper = document.getElementById('gbc-wrapper');
-    const isLandscapeGrid = window.matchMedia('(orientation: landscape) and (max-height: 760px)').matches;
-    const isPadHidden = !pad || (wrapper && wrapper.classList.contains('pad-force-hidden')) || (pad.offsetHeight === 0 && !isLandscapeGrid);
-
-    // 세로모드에서 하단 패드가 펴져 있을 때만 패드 높이만큼 하단 여백 확보
-    const bottomReserve = (!isLandscapeGrid && !isPadHidden && pad)
-      ? Math.max(12, pad.offsetHeight + 8)
-      : 10;
-
-    const modalIds = ['shop-modal', 'bag-modal', 'rank-modal', 'leaderboard-modal', 'pokegear-modal', 'intro-guide-modal'];
+    // 모든 모달은 #canvas-container 내부에 위치하므로 하단 패드가 펴져도 자동으로 패드 위 영역에 100% 꽉 참
+    const modalIds = ['shop-modal', 'bag-modal', 'rank-modal', 'leaderboard-modal', 'intro-guide-modal'];
     modalIds.forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.style.paddingBottom = `${bottomReserve}px`;
+      el.style.paddingBottom = '10px';
     });
+    const pgModal = document.getElementById('pokegear-modal');
+    if (pgModal) pgModal.style.paddingBottom = '10px';
+    if (typeof resizeCanvas === 'function') resizeCanvas();
   }
 
   window.addEventListener('resize', syncModalPadPadding);
