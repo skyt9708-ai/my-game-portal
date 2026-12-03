@@ -1729,7 +1729,7 @@
         <!-- [탭 5] 학급 명예의 전당 & 리그 랭킹 -->
         <div class="pg-pane" id="pg-pane-hall" style="gap:6px;">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px dashed #3d4560; padding-bottom:4px;">
-            <span style="font-size:12px; font-weight:bold; color:#ffd166;">🏆 수학 리그 명예의 전당</span>
+            <span style="font-size:12px; font-weight:bold; color:#ffd166;">🏆 명예의 전당</span>
             <button class="lb-refresh-btn" id="lb-refresh-btn" onclick="fetchLeaderboardData(true)">🔄 새로고침</button>
           </div>
           <div class="lb-hof-section">
@@ -8213,13 +8213,94 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     }, 0);
   }
 
-  // 1. 점수 계산 공식: (배지수 * 10000) + (도감수 * 100) + 누적 강화 투자점수 + 사탕수
-  function calculateLeagueScore(badges, capturedCount, candyCount, upgradePointSum = 0) {
+  // 🌟 등급별(일반·희귀·전설) + 특수개체(10만·거대·이로치) + 배지 + 강화 + BP + 사탕 상세 산출기
+  function calculateLeagueScoreDetail({
+    badges = [],
+    capturedIds = [],
+    capturedCountFallback = 0,
+    candyCount = 0,
+    upgradePointSum = 0,
+    bpCount = 0,
+    shinies = [],
+    special100kFallback = 0
+  }) {
     const badgeNum = Array.isArray(badges) ? badges.length : 0;
-    const monNum = Number(capturedCount) || 0;
-    const candyNum = Number(candyCount) || 0;
+    const badgePts = badgeNum * 10000;
+
+    let normalCnt = 0, rareCnt = 0, legCnt = 0;
+    let giantCnt = 0, k100Cnt = 0;
+    const shinySet = new Set(Array.isArray(shinies) ? shinies.map(Number) : []);
+    let shinyCnt = 0;
+
+    const validIds = Array.isArray(capturedIds) ? capturedIds.map(Number).filter(n => !isNaN(n) && n > 0) : [];
+
+    if (validIds.length > 0 && Array.isArray(monsterPool) && monsterPool.length > 0) {
+      validIds.forEach(rawId => {
+        const isGiant = (typeof isGiantMonsterId === 'function') ? isGiantMonsterId(rawId) : (rawId >= 10000 && rawId < 100000);
+        const is100k = rawId >= 100000;
+        const baseId = isGiant && (typeof toBaseMonsterId === 'function') ? toBaseMonsterId(rawId) : Math.floor(rawId);
+
+        if (isGiant) giantCnt++;
+        if (is100k) k100Cnt++;
+        if (shinySet.has(rawId) || (!Number.isInteger(rawId) && Math.round((rawId % 1) * 10) === 1)) shinyCnt++;
+
+        const monMeta = monsterPool.find(m => Number(m.id) === baseId || Number(m.id) === Math.floor(rawId));
+        const tier = String((monMeta && monMeta.tier) || 'normal').toLowerCase().trim();
+        if (tier === 'legendary' || tier === 'boss') legCnt++;
+        else if (tier === 'rare') rareCnt++;
+        else normalCnt++;
+      });
+    } else {
+      normalCnt = Number(capturedCountFallback) || 0;
+      k100Cnt = Number(special100kFallback) || 0;
+      shinyCnt = shinySet.size;
+    }
+
+    const normalPts = normalCnt * 100;
+    const rarePts = rareCnt * 250;
+    const legPts = legCnt * 600;
+    const dexPts = normalPts + rarePts + legPts;
+
+    const k100Pts = k100Cnt * 800;
+    const giantPts = giantCnt * 400;
+    const shinyPts = shinyCnt * 300;
+    const specialPts = k100Pts + giantPts + shinyPts;
+
     const upgPts = Number(upgradePointSum) || 0;
-    return (badgeNum * 10000) + (monNum * 100) + upgPts + candyNum;
+    const bpNum = Math.max(0, Number(bpCount) || 0);
+    const bpPts = bpNum * 15;
+    const candyNum = Math.max(0, Number(candyCount) || 0);
+    const candyPts = candyNum * 1;
+
+    const total = badgePts + dexPts + specialPts + upgPts + bpPts + candyPts;
+
+    return {
+      total,
+      badgeNum, badgePts,
+      normalCnt, normalPts,
+      rareCnt, rarePts,
+      legCnt, legPts,
+      dexPts,
+      k100Cnt, k100Pts,
+      giantCnt, giantPts,
+      shinyCnt, shinyPts,
+      specialPts,
+      upgPts,
+      bpNum, bpPts,
+      candyNum, candyPts,
+      hasTierBreakdown: validIds.length > 0
+    };
+  }
+
+  // 기존 단일 숫자 반환 호환 함수
+  function calculateLeagueScore(badges, capturedCount, candyCount, upgradePointSum = 0, bpCount = 0) {
+    return calculateLeagueScoreDetail({
+      badges,
+      capturedCountFallback: capturedCount,
+      candyCount,
+      upgradePointSum,
+      bpCount
+    }).total;
   }
 
   // 🌟 [통합] 만능 단말기 '포켓기어' 열기 / 탭 전환 / 닫기 엔진
@@ -8980,41 +9061,59 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
 
     // 1. 유저 데이터 파싱 및 복합 점수 계산
     const parsedUsers = users.map(u => {
+      const isMeRow = (String(u.student_id) === String(currentUser.student_id));
       const bList = Array.isArray(u.badges) ? u.badges : [];
-      const cCount = Number(u.captured_count !== undefined ? u.captured_count : (Array.isArray(u.captured_ids) ? u.captured_ids.length : 0));
-      const candy = Number(u.candy_count) || 0;
-const qList = Array.isArray(u.cleared_quests) ? u.cleared_quests : [];
-      // 🌟 유저 인벤토리 내 강화 단계별 누적 투자 가치 점수 합산
-      const invObj = (typeof u.inventory === 'string') ? JSON.parse(u.inventory || '{}') : (u.inventory || {});
-      const targetUpgrades = (invObj && invObj.upgrades)
-        ? invObj.upgrades
-        : (String(u.student_id) === String(currentUser.student_id) && currentUser.inventory ? currentUser.inventory.upgrades : {});
+      const rawCapIds = isMeRow && Array.isArray(currentUser.captured_ids)
+        ? currentUser.captured_ids
+        : (Array.isArray(u.captured_ids) ? u.captured_ids : []);
+      const cCount = Number(u.captured_count !== undefined ? u.captured_count : rawCapIds.length);
+      const candy = isMeRow ? (Number(currentUser.candy_count) || 0) : (Number(u.candy_count) || 0);
+      const qList = Array.isArray(u.cleared_quests) ? u.cleared_quests : [];
+
+      // 🌟 유저 인벤토리 내 강화 단계별 누적 투자 가치 점수 및 BP 합산
+      const invObj = isMeRow && currentUser.inventory
+        ? currentUser.inventory
+        : ((typeof u.inventory === 'string') ? JSON.parse(u.inventory || '{}') : (u.inventory || {}));
+      const targetUpgrades = (invObj && invObj.upgrades) ? invObj.upgrades : {};
       const upgPointSum = calcUpgradesPointSum(targetUpgrades);
-      const score = calculateLeagueScore(bList, cCount, candy, upgPointSum);
-      const pId = u.partner_id
-        || (invObj && invObj.partner_id)
-        || (String(u.student_id) === String(currentUser.student_id) ? currentUser.partner_id : null);
+      const bpVal = Number(u.bp !== undefined ? u.bp : (invObj && invObj.bp)) || 0;
 
       const reqBadges = ['water', 'city', 'sky', 'volcano', 'sand'];
- const rawCapIds = Array.isArray(u.captured_ids) ? u.captured_ids : [];
- const k100Count = u.special_100k_count !== undefined
- ? Number(u.special_100k_count)
- : get100kCapturedCount({ captured_ids: rawCapIds });
+      const k100Count = u.special_100k_count !== undefined
+        ? Number(u.special_100k_count)
+        : get100kCapturedCount({ captured_ids: rawCapIds });
 
- return {
- id: String(u.student_id || ''),
- name: String(u.student_name || '트레이너'),
- badges: bList,
- capturedCount: cCount,
- candyCount: candy,
- questCount: qList.length,
- score: score,
- isChampion: reqBadges.every(b => bList.includes(b)),
- partnerId: pId,
- special100kCount: k100Count,
- inventory: (String(u.student_id) === String(currentUser.student_id) && currentUser.inventory) ? currentUser.inventory : invObj
- };
- });
+      const scoreDetail = calculateLeagueScoreDetail({
+        badges: bList,
+        capturedIds: rawCapIds,
+        capturedCountFallback: cCount,
+        candyCount: candy,
+        upgradePointSum: upgPointSum,
+        bpCount: bpVal,
+        shinies: invObj.shinies || [],
+        special100kFallback: k100Count
+      });
+
+      const pId = u.partner_id
+        || (invObj && invObj.partner_id)
+        || (isMeRow ? currentUser.partner_id : null);
+
+      return {
+        id: String(u.student_id || ''),
+        name: String(u.student_name || '트레이너'),
+        badges: bList,
+        capturedCount: cCount,
+        candyCount: candy,
+        bpCount: bpVal,
+        questCount: qList.length,
+        score: scoreDetail.total,
+        scoreDetail: scoreDetail,
+        isChampion: reqBadges.every(b => bList.includes(b)),
+        partnerId: pId,
+        special100kCount: k100Count,
+        inventory: invObj
+      };
+    });
 
     // 2. 🌟 [특별상 집계]
     // ① 성실 탐험가: 퀘스트 및 보물상자 최다 발견자
@@ -9134,8 +9233,17 @@ const qList = Array.isArray(u.cleared_quests) ? u.cleared_quests : [];
  `;
  }
 
+ const sd = user.scoreDetail;
+ const dexBreakdownText = sd.hasTierBreakdown
+   ? `⚪일반 ${sd.normalCnt}마리(+${sd.normalPts.toLocaleString()}) · 🔵희귀 ${sd.rareCnt}마리(+${sd.rarePts.toLocaleString()}) · 🟡전설 ${sd.legCnt}마리(+${sd.legPts.toLocaleString()})`
+   : `도감 ${user.capturedCount}마리(+${sd.dexPts.toLocaleString()})`;
+
  const item = document.createElement('div');
  item.className = `lb-item ${rankClass}`;
+ item.style.cursor = 'pointer';
+ item.style.flexWrap = 'wrap';
+ item.title = '클릭하면 상세 점수 산출 내역을 확인할 수 있습니다';
+
  item.innerHTML = `
  <div class="lb-rank-num">${medalIcon}</div>
  <div class="lb-user-info">
@@ -9145,10 +9253,30 @@ const qList = Array.isArray(u.cleared_quests) ? u.cleared_quests : [];
  ${specialRankHtml}
  ${partnerBadgeHtml}
  </div>
- <div class="lb-user-detail">배지: ${badgesHtml || '없음'} · 도감: ${user.capturedCount}마리 · 🍬${user.candyCount}</div>
+ <div class="lb-user-detail">배지: ${badgesHtml || '없음'} · 도감: ${user.capturedCount}마리 · ⚔️${user.bpCount}BP · 🍬${user.candyCount}</div>
  </div>
- <div class="lb-pts">${user.score.toLocaleString()} <span style="font-size:8px; color:#aaa;">pts</span></div>
+ <div class="lb-pts" style="text-align:right;">
+   <div>${user.score.toLocaleString()} <span style="font-size:8px; color:#aaa;">pts</span></div>
+   <div class="lb-detail-toggle-hint" style="font-size:8px; color:#64748b; margin-top:1px;">상세 ▾</div>
+ </div>
+ <div class="lb-score-breakdown" style="display:none; width:100%; margin-top:6px; padding:6px 8px; background:#0f1422; border:1px solid #2b3553; border-radius:6px; font-size:9px; color:#cbd5e1; line-height:1.55;">
+   <div style="color:#ffd166; font-weight:bold; margin-bottom:2px;">📊 전당점수 상세 산출 내역 (합계 ${sd.total.toLocaleString()} pts)</div>
+   <div>• <b>도감 수집:</b> ${dexBreakdownText}</div>
+   <div>• <b>특수·변이:</b> 🌟10만번대 ${sd.k100Cnt}마리(+${sd.k100Pts.toLocaleString()}) · 👑거대 ${sd.giantCnt}마리(+${sd.giantPts.toLocaleString()}) · ✨이로치 ${sd.shinyCnt}마리(+${sd.shinyPts.toLocaleString()})</div>
+   <div>• <b>성취·강화:</b> 🏅배지 ${sd.badgeNum}개(+${sd.badgePts.toLocaleString()}) · 💪강화 투자(+${sd.upgPts.toLocaleString()})</div>
+   <div>• <b>재화·실력:</b> ⚔️보유 ${sd.bpNum} BP(+${sd.bpPts.toLocaleString()}) · 🍬보유 사탕 ${sd.candyNum}개(+${sd.candyPts.toLocaleString()})</div>
+ </div>
  `;
+
+ item.addEventListener('click', () => {
+   const panel = item.querySelector('.lb-score-breakdown');
+   const hint = item.querySelector('.lb-detail-toggle-hint');
+   if (!panel) return;
+   const isOpen = panel.style.display === 'block';
+   panel.style.display = isOpen ? 'none' : 'block';
+   if (hint) hint.innerText = isOpen ? '상세 ▾' : '접기 ▴';
+ });
+
  rankingList.appendChild(item);
  });
 
@@ -11148,10 +11276,26 @@ function updateHud() {
 
     const claimed = Array.isArray(currentUser.cleared_quests) ? currentUser.cleared_quests.map(String) : [];
     const getQid = (q) => String((q && (q.quest_id ?? q.id ?? q.qid)) || '').trim();
+    const isSecretQuest = (q) => {
+      const qid = getQid(q).toLowerCase();
+      const title = String((q && q.title) || '').trim();
+      const tType = String((q && q.target_type) || '').toLowerCase().trim();
+      return qid.startsWith('q_secret') || qid.includes('secret') || title.includes('[비밀]') || tType.startsWith('secret');
+    };
 
     const unClaimed = questPool.filter(q => {
       const qid = getQid(q);
-      return qid && !claimed.includes(qid);
+      if (!qid || claimed.includes(qid)) return false;
+
+      // 🌟 비밀 퀘스트는 조건을 달성해 보상을 받을 수 있는 상태가 되기 전까지 상단 안내에서 숨김
+      if (isSecretQuest(q)) {
+        if (typeof evalQuestProgress !== 'function') return false;
+        const res = evalQuestProgress(q);
+        const cur = Number(res && res.current) || 0;
+        const max = Math.max(1, Number(res && res.target) || 1);
+        return cur >= max;
+      }
+      return true;
     });
 
     if (unClaimed.length === 0) {
