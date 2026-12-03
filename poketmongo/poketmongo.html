@@ -6670,28 +6670,31 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
 
   // 🌟 맵 이름이나 NPC 정보로 체육관 속성 및 시트 보스 포켓몬을 결합해 반환
   function resolveGymData(npcOrMapId) {
-  const npcMapKey = (typeof npcOrMapId === 'object')
-    ? String(npcOrMapId.gym_id || npcOrMapId.map_id || '').trim().toLowerCase()
-    : String(npcOrMapId || '').trim().toLowerCase();
-  const curMapKey = String(currentMapId || '').trim().toLowerCase();
-  const rawKey = npcMapKey || curMapKey;
+    const isObj = (typeof npcOrMapId === 'object' && npcOrMapId !== null);
+    const npcIdKey = isObj ? String(npcOrMapId.id || '').trim().toLowerCase().replace(/^gym_/, '') : '';
+    const npcMapKey = isObj
+      ? String(npcOrMapId.gym_id || npcOrMapId.map_id || '').trim().toLowerCase()
+      : String(npcOrMapId || '').trim().toLowerCase();
+    const curMapKey = String(currentMapId || '').trim().toLowerCase();
+    const rawKey = `${npcIdKey} ${npcMapKey} ${curMapKey}`.trim();
 
-  let baseGym = null;
-  if (GYM_LEADERS[npcMapKey]) baseGym = GYM_LEADERS[npcMapKey];
-  else if (GYM_LEADERS[curMapKey]) baseGym = GYM_LEADERS[curMapKey];
-  else if (rawKey.includes('water')) baseGym = GYM_LEADERS['water'];
-  else if (rawKey.includes('sky') || rawKey.includes('dragon') || rawKey.includes('fairy')) baseGym = GYM_LEADERS['sky'];
-  else if (rawKey.includes('volcano') || rawKey.includes('fire') || rawKey.includes('lava')) baseGym = GYM_LEADERS['volcano'];
-  else if (rawKey.includes('sand') || rawKey.includes('desert')) baseGym = GYM_LEADERS['sand'];
-  else if (rawKey.includes('city') || rawKey.includes('electric')) baseGym = GYM_LEADERS['city'];
+    let baseGym = null;
+    if (GYM_LEADERS[npcIdKey]) baseGym = GYM_LEADERS[npcIdKey];
+    else if (GYM_LEADERS[npcMapKey]) baseGym = GYM_LEADERS[npcMapKey];
+    else if (GYM_LEADERS[curMapKey]) baseGym = GYM_LEADERS[curMapKey];
+    else if (rawKey.includes('water')) baseGym = GYM_LEADERS['water'];
+    else if (rawKey.includes('sky') || rawKey.includes('dragon') || rawKey.includes('fairy') || npcMapKey === 'gd' || curMapKey === 'gd') baseGym = GYM_LEADERS['sky'];
+    else if (rawKey.includes('volcano') || rawKey.includes('fire') || rawKey.includes('lava')) baseGym = GYM_LEADERS['volcano'];
+    else if (rawKey.includes('sand') || rawKey.includes('desert') || rawKey.includes('cave')) baseGym = GYM_LEADERS['sand'];
+    else if (rawKey.includes('city') || rawKey.includes('electric')) baseGym = GYM_LEADERS['city'];
 
-  if (!baseGym) baseGym = GYM_LEADERS['sand'];
+    if (!baseGym) baseGym = GYM_LEADERS['sand'];
 
- return {
- ...baseGym,
- bossMon: getGymBossMonsterFromSheet(baseGym.badgeId)
- };
-}
+    return {
+      ...baseGym,
+      bossMon: getGymBossMonsterFromSheet(baseGym.badgeId)
+    };
+  }
 
  // 🌟 2배 상향된 관장 도전 조건(해당 속성·해당 속성 전설·강화 마릿수·100,000번대) 통합 판정
  function checkGymChallengeRequirement(gym) {
