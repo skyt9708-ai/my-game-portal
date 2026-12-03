@@ -340,6 +340,25 @@
     padding: 1px 3px 0 3px;
     text-align: center;
   }
+  .sigma-wrap {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 3px;
+    line-height: 1;
+  }
+  .sigma-top, .sigma-bot {
+    font-size: 0.72em;
+    font-weight: bold;
+    line-height: 1.05;
+  }
+  .sigma-sym {
+    font-size: 1.25em;
+    font-family: 'Consolas', sans-serif;
+    line-height: 0.95;
+  }
+
   @keyframes idleBounce { from { transform: translateY(0); } to { transform: translateY(-6px); } }
   .hit-shake { animation: hitShake 0.4s ease-in-out !important; filter: brightness(2) drop-shadow(0 0 10px red) !important; }
   @keyframes hitShake {
@@ -3968,6 +3987,16 @@ function updateMovement(dt) {
       '+': '⁺', '-': '⁻', 'n': 'ⁿ', 'x': 'ˣ', 'y': 'ʸ'
     };
 
+    // 1-2. 시그마(∑) 위·아래첨자 세로 배치 변환 (예: ∑_(k=1)^10 -> 위 10, 가운데 ∑, 아래 k=1)
+    text = text.replace(/[∑Σ]\s*_\(([^)]+)\)\s*\^(?:\(([^)]+)\)|([0-9a-zA-Z+-]+))/g, function(m, bot, topParen, topSimple) {
+      const topVal = topParen || topSimple || '';
+      return `<span class="sigma-wrap"><span class="sigma-top">${topVal}</span><span class="sigma-sym">∑</span><span class="sigma-bot">${bot}</span></span>`;
+    });
+
+    // 1-3. 일반 아래첨자 변환 (예: a_(n+1), a_n, a_1, log_2)
+    text = text.replace(/([a-zA-Z가-힣0-9\)])_\(([^)]+)\)/g, '$1<sub style="font-size:0.75em; line-height:0;">$2</sub>');
+    text = text.replace(/([a-zA-Z가-힣0-9\)])_([0-9a-zA-Z+-]+)/g, '$1<sub style="font-size:0.75em; line-height:0;">$2</sub>');
+
     // 2. 거듭제곱 변환 (cm^2, m^3, x^2 및 괄호 지수 완벽 지원)
     text = text.replace(/\^\(([^)]+)\)/g, function(m, p1) {
       return p1.split('').map(ch => superscripts[ch] || ch).join('');
@@ -4205,10 +4234,82 @@ function updateMovement(dt) {
  if (!Array.isArray(battlePool) || battlePool.length === 0) return [];
  const getRowZone = (b) => String(b.zone || b.zone_tag || "").toLowerCase().trim();
 
- const forcedZone = String((currentUser && currentUser.inventory && currentUser.inventory.forced_question_zone) || "").toLowerCase().trim();
- if (forcedZone && forcedZone !== "all" && forcedZone !== "none") {
- const forcedPool = battlePool.filter(b => getRowZone(b) === forcedZone);
- if (forcedPool.length > 0) return forcedPool;
+ // Maps 시트(window.mapMeta) 및 GOLD_MAPS에서 [단원명 -> 해당 단원의 map_id 집합] 인덱스 생성
+ function buildUnitToMapIdsIndex() {
+   const index = {};
+   const addEntry = (unitRaw, mapIdRaw) => {
+     const u = String(unitRaw || "").trim();
+     const mid = String(mapIdRaw || "").toLowerCase().trim();
+     if (!u || !mid) return;
+     if (!index[u]) index[u] = new Set();
+     index[u].add(mid);
+   };
+   (Array.isArray(window.mapMeta) ? window.mapMeta : []).forEach(m => {
+     addEntry(m.unit || m['단원'], m.map_id || m.id);
+   });
+   if (typeof GOLD_MAPS === "object") {
+     Object.keys(GOLD_MAPS).forEach(k => {
+       if (GOLD_MAPS[k]) addEntry(GOLD_MAPS[k].unit, k);
+     });
+   }
+   return index;
+ }
+
+ const rawForced = String((currentUser && currentUser.inventory && currentUser.inventory.forced_question_zone) || "").trim();
+ if (rawForced && rawForced.toLowerCase() !== "all" && rawForced.toLowerCase() !== "none") {
+   // 🌟 1) 대시보드에서 여러 단원·난이도를 동시에 체크한 경우 (예: "multi:대수 지수로그@1;대수 수열@2")
+   if (rawForced.startsWith("multi:")) {
+     const tokens = rawForced.slice(6).split(";").map(x => x.trim()).filter(Boolean);
+     const unitIndex = buildUnitToMapIdsIndex();
+     const allowedPairs = new Set();
+
+     tokens.forEach(tok => {
+       const [uRaw, pRaw] = tok.split("@");
+       const uName = String(uRaw || "").trim();
+       const pStr = String(pRaw || "").trim();
+       const mIds = unitIndex[uName];
+       if (mIds) {
+         mIds.forEach(mid => {
+           if (!pStr || pStr === "all") {
+             allowedPairs.add(`${mid}|1`);
+             allowedPairs.add(`${mid}|2`);
+             allowedPairs.add(`${mid}|3`);
+           } else {
+             allowedPairs.add(`${mid}|${pStr}`);
+           }
+         });
+       }
+     });
+
+     const multiPool = battlePool.filter(b => {
+       const z = getRowZone(b);
+       const p = String(Math.min(3, Math.max(1, Number(b.phase) || 1)));
+       return allowedPairs.has(`${z}|${p}`);
+     });
+     if (multiPool.length > 0) return multiPool;
+   }
+
+   // 🌟 2) 단일 단원 지정 형식("unit:단원명|난이도") 하위 호환
+   if (rawForced.startsWith("unit:")) {
+     const payload = rawForced.slice(5);
+     const [targetUnitRaw, targetPhaseRaw] = payload.split("|");
+     const targetUnit = String(targetUnitRaw || "").trim();
+     const targetPhase = String(targetPhaseRaw || "all").trim();
+     const unitIndex = buildUnitToMapIdsIndex();
+     const matchedMapIds = unitIndex[targetUnit] || new Set();
+
+     let unitPool = battlePool.filter(b => matchedMapIds.has(getRowZone(b)));
+     if (targetPhase !== "all" && !isNaN(Number(targetPhase))) {
+       const phaseFiltered = unitPool.filter(b => Number(b.phase) === Number(targetPhase));
+       if (phaseFiltered.length > 0) unitPool = phaseFiltered;
+     }
+     if (unitPool.length > 0) return unitPool;
+   }
+
+   // 🌟 3) 기존 단일 map_id / zone 지정 하위 호환
+   const forcedLower = rawForced.toLowerCase();
+   const forcedPool = battlePool.filter(b => getRowZone(b) === forcedLower);
+   if (forcedPool.length > 0) return forcedPool;
  }
 
  const z1 = String(primaryZone || "").toLowerCase().trim();
@@ -5384,7 +5485,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         .catch(() => {});
 
         // 보스 체력이 0이 되었을 때 (학급 레이드 정복)
-        if (battleState.hp <= 0) {
+        if (battleState.hp <= 0 && !battleState.raidVictoryTriggered) {
+          battleState.raidVictoryTriggered = true;
+          stopRaidSyncPolling();
           setTimeout(() => {
             triggerRaidVictory();
           }, 600);
@@ -10626,6 +10729,52 @@ const CLIENT_VERSION = "2026.12.02.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
         loadingStatus.style.color = "#ff4d4d";
       });
   }
+  function applyServerForcedZoneUpdate(newZoneRaw) {
+    if (!currentUser || !currentUser.student_id) return;
+    if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
+      currentUser.inventory = {};
+    }
+    const prevZone = String(currentUser.inventory.forced_question_zone || '').trim();
+    const nextZone = String(newZoneRaw || '').trim();
+    if (prevZone === nextZone) return;
+
+    if (nextZone) {
+      currentUser.inventory.forced_question_zone = nextZone;
+      if (typeof showToast === 'function') {
+        showToast("📢 선생님이 출제 단원을 변경했습니다! 다음 배틀부터 즉시 반영됩니다.");
+      }
+    } else {
+      delete currentUser.inventory.forced_question_zone;
+      if (typeof showToast === 'function') {
+        showToast("📢 선생님이 단원 고정을 해제했습니다! (현재 맵 자동 출제)");
+      }
+    }
+    localStorage.setItem(`pkm_inv_${currentUser.student_id}`, JSON.stringify(currentUser.inventory));
+  }
+
+  function syncTeacherDirectiveNow() {
+    if (!currentUser || !currentUser.student_id) return;
+    if (document.visibilityState !== 'visible') return;
+    fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        action: "sync_directive",
+        student_id: currentUser.student_id
+      })
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res && res.status === 'success') {
+        applyServerForcedZoneUpdate(res.forced_question_zone);
+      }
+    })
+    .catch(() => {});
+  }
+
+  // 🌟 수업 중 20초마다 선생님의 출제 단원 변경 여부를 백그라운드 자동 동기화
+  setInterval(syncTeacherDirectiveNow, 20000);
+
   function saveGameData() {
     if (!currentUser.student_id) return;
     const inv = currentUser.inventory || {};
@@ -10661,7 +10810,14 @@ const CLIENT_VERSION = "2026.12.02.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
         last_x: player.gridX,
         last_y: player.gridY
       })
-    }).catch(e => console.error("서버 저장 실패:", e));
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res && res.status === 'success' && res.forced_question_zone !== undefined) {
+        applyServerForcedZoneUpdate(res.forced_question_zone);
+      }
+    })
+    .catch(e => console.error("서버 저장 실패:", e));
   }
 
   const ORDERED_BADGES = [
@@ -12569,10 +12725,13 @@ function applyRealtimeRaidHp(serverRaid) {
   const newHp = Math.max(0, Number(serverRaid.current_hp) || 0);
   const prevHp = Number(battleState.hp);
 
+  const myAttackerTag = `${String(currentUser.student_id || '').trim()} ${String(currentUser.student_name || '').trim()}`.trim();
+  const serverAttacker = String(serverRaid.last_attacker || '').trim();
+  const isFromSelf = !!battleState.isSelfRaidAttack || (serverAttacker !== '' && serverAttacker === myAttackerTag);
+  battleState.isSelfRaidAttack = false;
+
   if (newHp < prevHp) {
     const diffHp = prevHp - newHp;
-    const isFromSelf = !!battleState.isSelfRaidAttack;
-    battleState.isSelfRaidAttack = false;
 
     battleState.hp = newHp;
     battleState.maxHp = maxHp;
@@ -12584,8 +12743,7 @@ function applyRealtimeRaidHp(serverRaid) {
     if (stepBadgeEl) stepBadgeEl.innerText = `👑 학급 레이드 · HP ${newHp}/${maxHp}`;
 
     if (!isFromSelf) {
-      const attackerName = (serverRaid.last_attacker && String(serverRaid.last_attacker).trim())
-        || "누군가";
+      const attackerName = serverAttacker || "누군가";
       showRaidAttackBanner(`⚔️ ${attackerName}의 공격! -${diffHp} HP`);
 
       const enemyImg = document.getElementById('b-enemy-sprite');
@@ -12596,14 +12754,15 @@ function applyRealtimeRaidHp(serverRaid) {
         setTimeout(() => enemyImg.classList.remove('hit-shake'), 400);
       }
     }
-  } else {
-    battleState.isSelfRaidAttack = false;
   }
 
-  if (serverRaid.is_cleared || newHp <= 0) {
+  if ((serverRaid.is_cleared || newHp <= 0) && !battleState.raidVictoryTriggered) {
+    battleState.raidVictoryTriggered = true;
+    stopRaidSyncPolling();
     triggerRaidVictory();
   }
 }
+
 function startRaidBossBattle(npc, raidStatus) {
   closeNpcDialog();
   stopRaidSyncPolling();
@@ -12624,6 +12783,7 @@ const raidBanner = document.getElementById('raid-attack-banner');
   battleState.active = true;
   battleState.isBoss = false;
   battleState.isRaid = true;
+  battleState.raidVictoryTriggered = false;
   battleState.raidNpc = npc;
   battleState.monster = {
     id: giantMonId,
