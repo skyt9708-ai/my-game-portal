@@ -8213,7 +8213,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     }, 0);
   }
 
-  // 🌟 등급별(일반·희귀·전설) + 특수개체(10만·거대·이로치) + 배지 + 강화 + BP + 사탕 상세 산출기
+  // 🌟 등급별(일반·희귀·전설) + 특수개체(10만·거대·이로치) + 배지 + 강화 + BP + 사탕 + 정화·정답률 보너스 상세 산출기
   function calculateLeagueScoreDetail({
     badges = [],
     capturedIds = [],
@@ -8222,7 +8222,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     upgradePointSum = 0,
     bpCount = 0,
     shinies = [],
-    special100kFallback = 0
+    special100kFallback = 0,
+    qStats = {},
+    purifiedList = []
   }) {
     const badgeNum = Array.isArray(badges) ? badges.length : 0;
     const badgePts = badgeNum * 10000;
@@ -8272,10 +8274,42 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     const candyNum = Math.max(0, Number(candyCount) || 0);
     const candyPts = candyNum * 1;
 
-    const total = badgePts + dexPts + specialPts + upgPts + bpPts + candyPts;
+    const baseTotal = badgePts + dexPts + specialPts + upgPts + bpPts + candyPts;
+
+    const qStatsObj = (qStats && typeof qStats === 'object') ? qStats : {};
+    let totalAttempts = 0;
+    let totalWrong = 0;
+    Object.values(qStatsObj).forEach(stat => {
+      if (Array.isArray(stat)) {
+        totalAttempts += Number(stat[0]) || 0;
+        totalWrong += Number(stat[1]) || 0;
+      } else if (stat && typeof stat === 'object') {
+        totalAttempts += Number(stat.attempts ?? stat.tries ?? 0) || 0;
+        totalWrong += Number(stat.wrong ?? stat.errors ?? 0) || 0;
+      }
+    });
+
+    const purifiedCount = Array.isArray(purifiedList) ? purifiedList.length : 0;
+    const recoveredWrong = Math.max(0, totalWrong - purifiedCount);
+    const effectiveRatio = totalAttempts > 0
+      ? Math.max(0, Math.min(1, (totalAttempts - recoveredWrong) / totalAttempts))
+      : 0;
+
+    let bonusRate = 0;
+      if (totalAttempts >= 5) {
+        if (effectiveRatio >= 0.80) bonusRate = 0.25;
+        else if (effectiveRatio >= 0.65) bonusRate = 0.18;
+        else if (effectiveRatio >= 0.50) bonusRate = 0.12;
+        else if (effectiveRatio >= 0.35) bonusRate = 0.07;
+        else if (effectiveRatio >= 0.20) bonusRate = 0.03;
+      }
+
+    const bonusPts = Math.round(baseTotal * bonusRate);
+    const total = baseTotal + bonusPts;
 
     return {
       total,
+      bonusPts,
       badgeNum, badgePts,
       normalCnt, normalPts,
       rareCnt, rarePts,
@@ -9091,7 +9125,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         upgradePointSum: upgPointSum,
         bpCount: bpVal,
         shinies: invObj.shinies || [],
-        special100kFallback: k100Count
+        special100kFallback: k100Count,
+        qStats: invObj.q_stats || {},
+        purifiedList: invObj.purified || []
       });
 
       const pId = u.partner_id
@@ -9265,6 +9301,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
    <div>• <b>특수·변이:</b> 🌟10만번대 ${sd.k100Cnt}마리(+${sd.k100Pts.toLocaleString()}) · 👑거대 ${sd.giantCnt}마리(+${sd.giantPts.toLocaleString()}) · ✨이로치 ${sd.shinyCnt}마리(+${sd.shinyPts.toLocaleString()})</div>
    <div>• <b>성취·강화:</b> 🏅배지 ${sd.badgeNum}개(+${sd.badgePts.toLocaleString()}) · 💪강화 투자(+${sd.upgPts.toLocaleString()})</div>
    <div>• <b>재화·실력:</b> ⚔️보유 ${sd.bpNum} BP(+${sd.bpPts.toLocaleString()}) · 🍬보유 사탕 ${sd.candyNum}개(+${sd.candyPts.toLocaleString()})</div>
+   <div>• <b>✨ 정화·정답률 보너스:</b> +${(sd.bonusPts || 0).toLocaleString()} pts</div>
  </div>
  `;
 
@@ -10910,6 +10947,7 @@ const CLIENT_VERSION = "2026.12.04.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
  applyServerForcedZoneUpdate(res.forced_question_zone);
  if (Array.isArray(res.captured_ids)) {
  let addedNew = false;
+ let monChanged = false;
  res.captured_ids.forEach(cid => {
  const numId = Number(cid);
  if (Number.isFinite(numId) && numId > 0 && !currentUser.captured_ids.some(x => Number(x) === numId)) {
@@ -10921,20 +10959,44 @@ const CLIENT_VERSION = "2026.12.04.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
  if (!currentUser.inventory) currentUser.inventory = {};
  const mr = res.mon_records;
  if (Array.isArray(mr.shinies)) {
- const sSet = new Set([...(currentUser.inventory.shinies || []).map(Number), ...mr.shinies.map(Number)]);
+ const prevShinies = (currentUser.inventory.shinies || []).map(Number);
+ const sSet = new Set([...prevShinies, ...mr.shinies.map(Number)]);
+ if (sSet.size !== prevShinies.length) monChanged = true;
  currentUser.inventory.shinies = [...sSet];
  }
  if (mr.giant_shinies && typeof mr.giant_shinies === 'object') {
- currentUser.inventory.giant_shinies = Object.assign({}, currentUser.inventory.giant_shinies || {}, mr.giant_shinies);
+ const prevGiantJson = JSON.stringify(currentUser.inventory.giant_shinies || {});
+ const nextGiant = Object.assign({}, currentUser.inventory.giant_shinies || {}, mr.giant_shinies);
+ if (JSON.stringify(nextGiant) !== prevGiantJson) monChanged = true;
+ currentUser.inventory.giant_shinies = nextGiant;
  }
  if (mr.stars && typeof mr.stars === 'object') {
- currentUser.inventory.stars = Object.assign({}, currentUser.inventory.stars || {}, mr.stars);
+ const prevStarsJson = JSON.stringify(currentUser.inventory.stars || {});
+ const nextStars = Object.assign({}, currentUser.inventory.stars || {}, mr.stars);
+ if (JSON.stringify(nextStars) !== prevStarsJson) monChanged = true;
+ currentUser.inventory.stars = nextStars;
  }
  if (mr.upgrades && typeof mr.upgrades === 'object') {
- currentUser.inventory.upgrades = Object.assign({}, currentUser.inventory.upgrades || {}, mr.upgrades);
+ const prevUpgJson = JSON.stringify(currentUser.inventory.upgrades || {});
+ const nextUpg = Object.assign({}, currentUser.inventory.upgrades || {}, mr.upgrades);
+ if (JSON.stringify(nextUpg) !== prevUpgJson) monChanged = true;
+ currentUser.inventory.upgrades = nextUpg;
+ }
+ if (Array.isArray(mr.purified)) {
+ const prevPurified = (currentUser.inventory.purified || []).map(String);
+ const pSet = new Set([...prevPurified, ...mr.purified.map(String)]);
+ if (pSet.size !== prevPurified.length) monChanged = true;
+ currentUser.inventory.purified = [...pSet];
  }
  }
- if (addedNew) {
+ if (res.q_stats && typeof res.q_stats === 'object') {
+ const prevQJson = JSON.stringify(currentUser.inventory.q_stats || {});
+ const nextQ = Object.assign({}, currentUser.inventory.q_stats || {}, res.q_stats);
+ if (JSON.stringify(nextQ) !== prevQJson) monChanged = true;
+ currentUser.inventory.q_stats = nextQ;
+ }
+ if (addedNew || monChanged) {
+ if (typeof cachedLeaderboardData !== 'undefined') cachedLeaderboardData = null;
  localStorage.setItem(`pkm_inv_${currentUser.student_id}`, JSON.stringify(currentUser.inventory || {}));
  if (typeof updateHud === 'function') updateHud();
  if (typeof renderDexList === 'function' && document.getElementById('pokegear-modal')?.style.display === 'flex') {
@@ -10952,7 +11014,12 @@ const CLIENT_VERSION = "2026.12.04.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
 
   function saveGameData() {
     if (!currentUser.student_id) return;
-    const inv = currentUser.inventory || {};
+    if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
+      currentUser.inventory = {};
+    }
+    const inv = currentUser.inventory;
+    if (!inv.q_stats || typeof inv.q_stats !== 'object') inv.q_stats = {};
+    if (!Array.isArray(inv.purified)) inv.purified = [];
     // 브라우저 로컬 스토리지에 가방 아이템 이중 안전 저장
     localStorage.setItem(`pkm_inv_${currentUser.student_id}`, JSON.stringify(inv));
 
