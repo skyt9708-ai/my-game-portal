@@ -1574,8 +1574,8 @@
   /* 🌟 프렌들리숍 2탭(사탕 / BP) 및 BP 명예상점 외형 효과 */
   .shop-tab-bar {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
   }
   .shop-tab-btn {
     background: #1e2436;
@@ -1628,6 +1628,7 @@
         <span id="fever-indicator" class="buff-badge fever-badge">🔥 피버 30s</span>
         <span id="hud-combo-badge" style="display:none; background:#3b0d11; border:1px solid #ff758f; color:#ffccd5; padding:2px 5px; border-radius:4px; font-weight:bold;">⚡ <span id="combo-display">0</span>연승</span>
         <span id="hud-egg-badge" onclick="toggleBagModal(false)" title="가방에서 알 부화 확인" style="display:none; background:#1b4332; border:1px solid #52b788; color:#b7e4c7; padding:2px 5px; border-radius:4px; font-weight:bold; cursor:pointer;">🥚 <span id="egg-display">0/10</span></span>
+        <span id="hud-study-box" onclick="openShopModal(); switchShopTab('study');" title="탐구 코인 상점 열기" style="background:#261f0d; border:1px solid #ffd166; color:#ffd166; padding:2px 5px; border-radius:4px; font-weight:bold; cursor:pointer;">🪙 <span id="study-coin-display">0</span></span>
         <span id="hud-bp-box" style="background:#1e2436; border:1px solid #4cc9f0; color:#4cc9f0; padding:2px 5px; border-radius:4px; font-weight:bold;">🏅 <span id="bp-display">0</span></span>
         <span id="hud-candy-box" style="padding:2px 5px; border-radius:4px; font-weight:bold;">🍬 <span id="candy-display">0</span></span>
       </div>
@@ -1923,16 +1924,17 @@
       </div>
     </div>
 
-    <!-- 🌟 포켓몬 프렌들리숍 모달 (사탕 / BP 2탭) -->
+    <!-- 🌟 포켓몬 프렌들리숍 모달 (사탕 / BP / 탐구 코인 3탭) -->
     <div id="shop-modal">
       <div class="shop-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px dashed #ffd166; padding-bottom:6px;">
-          <span style="font-size:13px; font-weight:bold; color:#ffd166;">🛒 포켓몬 프렌들리숍</span>
-          <span style="font-size:10.5px; color:#ffd166;">🍬<span id="shop-my-candy">0</span> · 🏅<span id="shop-my-bp">0</span>BP</span>
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px dashed #ffd166; padding-bottom:6px; gap:6px;">
+          <span style="font-size:12.5px; font-weight:bold; color:#ffd166; white-space:nowrap;">🛒 프렌들리숍</span>
+          <span style="font-size:9.5px; color:#ffd166; white-space:nowrap;">🍬<span id="shop-my-candy">0</span> · 🏅<span id="shop-my-bp">0</span> · 🪙<span id="shop-my-study">0</span></span>
         </div>
         <div class="shop-tab-bar">
           <button class="shop-tab-btn active" id="shop-tab-candy" onclick="switchShopTab('candy')">🍬 사탕 상점</button>
           <button class="shop-tab-btn" id="shop-tab-bp" onclick="switchShopTab('bp')">🏅 BP 명예상점</button>
+          <button class="shop-tab-btn" id="shop-tab-study" onclick="switchShopTab('study')">🪙 탐구 상점</button>
         </div>
         <div class="shop-list" id="shop-items-container"></div>
         <button class="btn-close-rank" onclick="closeShopModal()">상점 나가기 (X)</button>
@@ -3477,6 +3479,139 @@ function updateMovement(dt) {
     return `${y}-${m}-${d}`;
   }
 
+  function getKstYesterdayStr() {
+    const kstPrev = new Date(getKSTNow().getTime() - 24 * 3600000);
+    const y = kstPrev.getFullYear();
+    const m = String(kstPrev.getMonth() + 1).padStart(2, '0');
+    const d = String(kstPrev.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function recordKstAttendance(silent = false) {
+    if (!currentUser || !currentUser.student_id) return false;
+    if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
+      currentUser.inventory = {};
+    }
+    const inv = currentUser.inventory;
+    const today = getKSTDateStr();
+    const yesterday = getKstYesterdayStr();
+
+    if (!Array.isArray(inv.attendance)) {
+      inv.attendance = [];
+    }
+
+    if (inv.attendance.includes(today)) {
+      if (!inv.streak_days || Number(inv.streak_days) < 1) {
+        inv.streak_days = 1;
+      }
+      return false;
+    }
+
+    const prevStreak = Number(inv.streak_days) || 0;
+    const lastAttDate = inv.attendance.length > 0 ? inv.attendance[inv.attendance.length - 1] : '';
+
+    if (lastAttDate === yesterday) {
+      inv.streak_days = prevStreak + 1;
+    } else {
+      inv.streak_days = 1;
+    }
+
+    inv.attendance.push(today);
+    if (inv.attendance.length > 60) {
+      inv.attendance = inv.attendance.slice(-60);
+    }
+
+    if (!silent && typeof showToast === 'function') {
+      showToast(`📅 오늘 출석 완료! (${inv.streak_days}일 연속 출석 중)`);
+    }
+    return true;
+  }
+
+  function addStudyCoins(amount) {
+    const add = Number(amount) || 0;
+    if (add <= 0) return 0;
+    if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
+      currentUser.inventory = {};
+    }
+    currentUser.inventory.study_coins = (Number(currentUser.inventory.study_coins) || 0) + add;
+    return add;
+  }
+
+  function getOverallAccuracyRatio() {
+    const qStats = (currentUser.inventory && currentUser.inventory.q_stats) || {};
+    let att = 0;
+    let wrg = 0;
+    Object.values(qStats).forEach(pair => {
+      if (Array.isArray(pair)) {
+        att += Number(pair[0]) || 0;
+        wrg += Number(pair[1]) || 0;
+      }
+    });
+    if (att <= 0) return 0;
+    return Math.max(0, Math.min(1, (att - wrg) / att));
+  }
+
+  function recordDailyQuizAndCheckCoin(isCorrect) {
+    if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
+      currentUser.inventory = {};
+    }
+    const inv = currentUser.inventory;
+    const today = getKSTDateStr();
+
+    if (inv.daily_coin_stat_date !== today) {
+      inv.daily_coin_stat_date = today;
+      inv.daily_solves = 0;
+      inv.daily_corrects = 0;
+    }
+
+    inv.daily_solves = (Number(inv.daily_solves) || 0) + 1;
+    if (isCorrect) {
+      inv.daily_corrects = (Number(inv.daily_corrects) || 0) + 1;
+    }
+
+    if (!Array.isArray(inv.daily_coin_claimed_dates)) {
+      inv.daily_coin_claimed_dates = [];
+    }
+
+    const solves = Number(inv.daily_solves) || 0;
+    const corrects = Number(inv.daily_corrects) || 0;
+    const alreadyClaimedToday = inv.daily_coin_claimed_dates.includes(today);
+
+    if (solves >= 10 && !alreadyClaimedToday) {
+      const dayRatio = corrects / solves;
+      if (dayRatio >= 0.60) {
+        let tierBonus = 0;
+        if (dayRatio >= 0.80) tierBonus = 3;
+        else if (dayRatio >= 0.70) tierBonus = 2;
+        else tierBonus = 1;
+
+        const baseDailyCoin = 1;
+        const totalGranted = addStudyCoins(baseDailyCoin + tierBonus);
+        inv.daily_coin_claimed_dates.push(today);
+
+        // 출석 기록(inventory.attendance)과 연동해 7일 연속 조건 달성 시 코인 10개 지급
+        const attDates = Array.isArray(inv.attendance) ? inv.attendance : [];
+        const hasTodayAtt = attDates.includes(today);
+        const streakCount = Number(inv.streak_days) || (hasTodayAtt ? attDates.length : 0);
+        const allDaysCoinClaimed = attDates.length >= 7 && attDates.slice(-7).every(d => inv.daily_coin_claimed_dates.includes(d));
+        const overallOk = getOverallAccuracyRatio() >= 0.60;
+
+        let sevenDayMsg = '';
+        if (!inv.seven_day_coin_claimed && streakCount >= 7 && allDaysCoinClaimed && overallOk) {
+          inv.seven_day_coin_claimed = true;
+          addStudyCoins(10);
+          sevenDayMsg = ' · 🔥 7일 연속 완주 보너스 코인 +10개!';
+        }
+
+        const pct = Math.round(dayRatio * 100);
+        setTimeout(() => {
+          playRetroSound('fanfare');
+          showToast(`🪙 일일 10제 & 당일 정답률 ${pct}% 달성! 탐구 코인 +${totalGranted}개 지급${sevenDayMsg}`);
+        }, 350);
+      }
+    }
+  }
+
   function isNightTimeKST() {
     const hour = getKSTNow().getHours();
     return (hour < 6 || hour >= 18); // 06:00~17:59 낮, 18:00~05:59 밤
@@ -3889,8 +4024,17 @@ function updateMovement(dt) {
       isPgCipherLocked = true;
       const todayStr = getKSTDateStr();
       currentUser.inventory.daily_drill_date = todayStr;
-      currentUser.inventory.daily_drill_count = (Number(currentUser.inventory.daily_drill_count) || 0) + 1;
+      const nextDrillCount = (Number(currentUser.inventory.daily_drill_count) || 0) + 1;
+      currentUser.inventory.daily_drill_count = nextDrillCount;
       currentUser.candy_count += 2;
+      recordDailyQuizAndCheckCoin(true);
+
+      let setCoinMsg = "";
+      if (nextDrillCount === 3 && currentUser.inventory.daily_drill_set_coin_date !== todayStr) {
+        currentUser.inventory.daily_drill_set_coin_date = todayStr;
+        addStudyCoins(1);
+        setCoinMsg = " & 🪙특훈 완주 코인 +1개!";
+      }
 
       let eggMsg = "";
       if (currentUser.inventory.incubator_active) {
@@ -5391,6 +5535,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         (Number(prev[0]) || 0) + 1,
         (Number(prev[1]) || 0) + (isCorrect ? 0 : 1)
       ];
+      recordDailyQuizAndCheckCoin(isCorrect);
     }
 
     const enemyImg = document.getElementById('b-enemy-sprite');
@@ -6582,6 +6727,8 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
  reqLeg: 2,
  reqUpgs: [{ lv: 1, count: 2 }],
  req100k: 0,
+ minUnitAttempts: 5,
+ reqAccuracy: 60,
  desc: "고대 유적의 미궁과 한붓그리기의 비밀을 풀 실력을 시험해보마!"
  },
  'volcano': {
@@ -6595,6 +6742,8 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
  reqLeg: 4,
  reqUpgs: [{ lv: 2, count: 2 }],
  req100k: 0,
+ minUnitAttempts: 6,
+ reqAccuracy: 60,
  desc: "만물은 수로 이루어져 있다! 뜨거운 수리적 열정을 증명해 보아라!"
  },
  'city': {
@@ -6608,6 +6757,8 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
  reqLeg: 4,
  reqUpgs: [{ lv: 3, count: 2 }],
  req100k: 0,
+ minUnitAttempts: 8,
+ reqAccuracy: 60,
  desc: "좌표와 도형 속에 숨겨진 기하학적 질서를 꿰뚫어 보아라!"
  },
  'water': {
@@ -6621,6 +6772,8 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
  reqLeg: 6,
  reqUpgs: [{ lv: 3, count: 4 }],
  req100k: 1,
+ minUnitAttempts: 10,
+ reqAccuracy: 60,
  desc: "자료와 수치를 꿰뚫는 날카로운 수리적 통찰력을 시험하겠다!"
  },
  'sky': {
@@ -6634,6 +6787,8 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
  reqLeg: 6,
  reqUpgs: [{ lv: 4, count: 2 }, { lv: 3, count: 4 }],
  req100k: 2,
+ minUnitAttempts: 12,
+ reqAccuracy: 60,
  desc: "기하학의 원론처럼 빈틈없는 논리로 창공의 결계를 넘어라!"
  }
  };
@@ -6696,7 +6851,70 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     };
   }
 
- // 🌟 2배 상향된 관장 도전 조건(해당 속성·해당 속성 전설·강화 마릿수·100,000번대) 통합 판정
+ // 🌟 관장이 속한 맵 단원(unit)의 누적 풀이 수 및 정답률 산출
+ function getGymUnitAccuracyInfo(gym) {
+ const reqAccuracy = Number(gym && gym.reqAccuracy) || 60;
+ const minAttempts = Number(gym && gym.minUnitAttempts) || 5;
+ const zoneCandidates = [
+ gym && gym.badgeId,
+ gym && gym.typeKey,
+ currentMapId
+ ].filter(Boolean);
+
+ let unitName = '해당 단원';
+ for (const z of zoneCandidates) {
+ const resolved = (typeof resolveUnitNameByZone === 'function') ? resolveUnitNameByZone(z) : '';
+ if (resolved && resolved !== '기타 단원') {
+ unitName = resolved;
+ break;
+ }
+ }
+
+ const unitQids = new Set();
+ (Array.isArray(battlePool) ? battlePool : []).forEach(row => {
+ const qid = String((row && (row.qid || row.battle_id || row.id)) || '').trim();
+ if (!qid) return;
+ const rowUnit = (typeof resolveUnitNameByZone === 'function')
+ ? resolveUnitNameByZone(row.zone || row.zone_tag || '')
+ : '';
+ if (rowUnit === unitName) {
+ unitQids.add(qid);
+ }
+ });
+
+ const qStats = (currentUser && currentUser.inventory && currentUser.inventory.q_stats) || {};
+ let attempts = 0;
+ let wrong = 0;
+ unitQids.forEach(qid => {
+ const pair = qStats[qid];
+ if (Array.isArray(pair)) {
+ attempts += Number(pair[0]) || 0;
+ wrong += Number(pair[1]) || 0;
+ }
+ });
+
+ const correct = Math.max(0, attempts - wrong);
+ const hasEnoughAttempts = attempts >= minAttempts;
+ const accuracyPct = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+ const ok = hasEnoughAttempts && accuracyPct >= reqAccuracy;
+
+ const statusText = attempts < minAttempts
+ ? `${unitName} 풀이 ${attempts}/${minAttempts}회 (정답률 ${accuracyPct}% / 목표 ${reqAccuracy}%)`
+ : `${unitName} 정답률 ${accuracyPct}%/${reqAccuracy}% (${correct}/${attempts}제)`;
+
+ return {
+ ok,
+ unitName,
+ attempts,
+ correct,
+ minAttempts,
+ accuracyPct,
+ reqAccuracy,
+ statusText
+ };
+ }
+
+ // 🌟 2배 상향된 관장 도전 조건(해당 속성·해당 속성 전설·강화 마릿수·100,000번대·단원 정답률) 통합 판정
  function checkGymChallengeRequirement(gym) {
  const inv = currentUser.inventory || {};
  const upgrades = inv.upgrades || {};
@@ -6728,6 +6946,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
  : (currentUser.captured_ids || []).filter(id => Number(id) >= 100000).length;
  const need100k = Number(gym.req100k) || 0;
 
+ // 5) 관장 맵 단원 정답률 조건
+ const unitAcc = getGymUnitAccuracyInfo(gym);
+
  const missing = [];
  if (typeCount < gym.reqCount) missing.push(`${targetType.toUpperCase()} ${typeCount}/${gym.reqCount}마리`);
  if (typeLegCount < gym.reqLeg) missing.push(`${targetType.toUpperCase()} 전설 ${typeLegCount}/${gym.reqLeg}마리`);
@@ -6735,6 +6956,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
  if (!u.ok) missing.push(`+${u.lv}강 ${u.cur}/${u.need}마리`);
  });
  if (need100k > 0 && count100k < need100k) missing.push(`100,000번대 ${count100k}/${need100k}마리`);
+ if (!unitAcc.ok) missing.push(unitAcc.statusText);
 
  return {
  ok: missing.length === 0,
@@ -6743,7 +6965,8 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
  typeLegCount,
  upgChecks,
  count100k,
- need100k
+ need100k,
+ unitAcc
  };
  }
 
@@ -7053,13 +7276,16 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         const reqCheck = checkGymChallengeRequirement(gym);
  const upgSummary = (gym.reqUpgs || []).map(u => `+${u.lv}강 ${u.count}마리`).join(', ');
  const k100Summary = gym.req100k > 0 ? `\n• 100,000번대: ${reqCheck.count100k}/${gym.req100k}마리` : '';
+ const unitAccSummary = reqCheck.unitAcc
+ ? `\n• 단원 정답률(${reqCheck.unitAcc.unitName}): ${reqCheck.unitAcc.accuracyPct}%/${reqCheck.unitAcc.reqAccuracy}% (풀이 ${reqCheck.unitAcc.attempts}/${reqCheck.unitAcc.minAttempts}제)`
+ : '';
  if (!reqCheck.ok) {
  dialogBody.innerText =
  `${realDialog}\n\n⛔ 도전 조건 미달:\n` +
  `• 속성 수집: ${reqCheck.typeCount}/${gym.reqCount}마리\n` +
  `• 해당 속성 전설: ${reqCheck.typeLegCount}/${gym.reqLeg}마리\n` +
  `• 강화 조건(${upgSummary}): ${reqCheck.upgChecks.map(u => `+${u.lv}강 ${u.cur}/${u.need}`).join(' / ')}` +
- `${k100Summary}`;
+ `${k100Summary}${unitAccSummary}`;
  quizBox.style.display = 'none';
  closeBtn.innerText = "수련하고 오겠습니다 (B)";
  } else {
@@ -7684,17 +7910,18 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
            </button>`
         : `<span style="font-size:9px; color:#64748b;">🔒 미달성</span>`;
 
+      const progressLabel = rank.progressText || rank.reqText || '';
       item.innerHTML = `
-        <div class="rank-item-top" style="gap:6px;">
-          <span class="rank-name" style="color:${rank.unlocked ? rank.color : '#94a3b8'};">
+        <div class="rank-item-top" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span class="rank-name" style="color:${rank.unlocked ? rank.color : '#94a3b8'}; white-space:nowrap; word-break:keep-all; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis;">
             ${isEquipped ? '▶ ' : ''}${rank.title}
           </span>
           <div style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;">
-            <span class="rank-req" style="${isEquipped ? 'color:#ffd166;' : ''}">${rank.progressText || rank.reqText || ''}</span>
             ${actionBtnHtml}
           </div>
         </div>
-        <div class="rank-desc">${rank.desc}</div>
+        ${progressLabel ? `<div class="rank-req" style="margin-top:4px; font-size:10px; line-height:1.35; word-break:keep-all; ${isEquipped ? 'color:#ffd166;' : ''}">${progressLabel}</div>` : ''}
+        <div class="rank-desc" style="margin-top:3px; line-height:1.4; word-break:keep-all;">${rank.desc}</div>
       `;
       listElem.appendChild(item);
     });
@@ -7815,8 +8042,56 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         </div>
         <ul style="padding-left:14px; margin:0; font-size:10px; line-height:1.5; color:#222;">
           <li><b>🚶 안전 걸음:</b> 배틀 직후 <b>6걸음</b> 동안은 몬스터가 나오지 않습니다.</li>
-          <li><b>📋 오키드 리서치:</b> 우상단 [미션] 창을 열어 퀘스트 보상을 챙기세요!</li>
+          <li><b>📋 오키드 리서치:</b> 포켓기어 [미션] 탭을 열어 퀘스트 보상을 챙기세요!</li>
           <li><b>👑 학급 레이드:</b> 친구들과 힘을 합쳐 거대 포켓몬의 HP를 깎으세요!</li>
+        </ul>
+      `
+    },
+    {
+      step: 6,
+      title: "🪙 탐구 코인 · 정화 · 특훈",
+      speaker: "오키드 박사",
+      avatar: "prof_oak",
+      content: `
+        <div style="background:#fff9db; border-left:3px solid #f59f00; padding:5px 8px; border-radius:4px; margin-bottom:6px; color:#5c3c00;">
+          <b>🪙 탐구 코인 모으기:</b> 학습 성취로 코인을 모아 <b>[🪙 탐구 상점]</b>에서 쓸 수 있어요!
+        </div>
+        <ul style="padding-left:14px; margin:0; font-size:10px; line-height:1.55; color:#222;">
+          <li><b>🟣 그림자 정화:</b> 100보 동행 후 쌍둥이 문제 정화 시 <b>코인 +1개</b>!</li>
+          <li><b>🔐 약점 특훈:</b> 일일 특훈 세트 완주 시 <b>코인 +1개</b>!</li>
+          <li><b>📊 일일 10제 & 7일 연속:</b> 당일 10문제 이상·정답률 60%+ 즉시 지급 및 구간 가산, <b>7일 연속 출석 완주 시 +10코인</b>!</li>
+        </ul>
+      `
+    },
+    {
+      step: 7,
+      title: "🗼 배틀타워 & ⏱️ 타임어택",
+      speaker: "선임 트레이너 레드",
+      avatar: "red",
+      content: `
+        <div style="background:#eef5fc; border-left:3px solid #3a86ff; padding:5px 8px; border-radius:4px; margin-bottom:6px; color:#1d3557;">
+          <b>⏱️ 타임어택:</b> 포켓기어에서 단원·난이도를 골라 <b>120초</b> 동안 Phase 3 문항에 도전하세요!
+        </div>
+        <ul style="padding-left:14px; margin:0; font-size:10px; line-height:1.55; color:#222;">
+          <li><b>🗼 배틀타워:</b> 배지 3개·전설 3성+5강 파트너·사탕 100개 조건 충족 시 입장 가능!</li>
+          <li><b>⚡ 서바이벌 룰:</b> 전설 포켓몬 상대로 심화 문제를 풀며 연승을 쌓아 <b>BP</b>를 획득합니다.</li>
+          <li><b>⚠️ 주의:</b> 단 <b>1문제라도 틀리면 즉시 퇴장</b>하니 신중하게 선택하세요!</li>
+        </ul>
+      `
+    },
+    {
+      step: 8,
+      title: "🎫 강화·교환권 & 🏆 전당 도전",
+      speaker: "오키드 박사",
+      avatar: "prof_oak",
+      content: `
+        <div style="background:#e6fcf5; border-left:3px solid #0ca678; padding:5px 8px; border-radius:4px; margin-bottom:6px; color:#0b7285;">
+          <b>🎫 강화권 & 교환권:</b> 탐구 상점에서 얻은 권은 <b>[🎒 가방]</b>에서 바로 사용할 수 있습니다!
+        </div>
+        <ul style="padding-left:14px; margin:0; font-size:10px; line-height:1.55; color:#222;">
+          <li><b>⬆️ 강화권(+1~+3강):</b> 최대 +5강까지 강화(초과분 환급 불가)</li>
+          <li><b>🔄 교환권(일반/희귀/전설):</b> 동일 등급 랜덤 개체로 교환하며 <b>강화·별 등급 승계</b></li>
+          <li><b>🏆 전당 & 관장:</b> 코인도 전당 점수에 반영되며, 관장 도전 시 <b>해당 맵 단원 정답률</b> 조건을 함께 충족해야 합니다!</li>
         </ul>
       `
     }
@@ -8221,6 +8496,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     candyCount = 0,
     upgradePointSum = 0,
     bpCount = 0,
+    studyCoinCount = 0,
     shinies = [],
     special100kFallback = 0,
     qStats = {},
@@ -8271,10 +8547,12 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     const upgPts = Number(upgradePointSum) || 0;
     const bpNum = Math.max(0, Number(bpCount) || 0);
     const bpPts = bpNum * 15;
+    const studyCoinNum = Math.max(0, Number(studyCoinCount) || 0);
+    const studyCoinPts = studyCoinNum * 120;
     const candyNum = Math.max(0, Number(candyCount) || 0);
     const candyPts = candyNum * 1;
 
-    const baseTotal = badgePts + dexPts + specialPts + upgPts + bpPts + candyPts;
+    const baseTotal = badgePts + dexPts + specialPts + upgPts + bpPts + studyCoinPts + candyPts;
 
     const qStatsObj = (qStats && typeof qStats === 'object') ? qStats : {};
     let totalAttempts = 0;
@@ -8321,19 +8599,21 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       specialPts,
       upgPts,
       bpNum, bpPts,
+      studyCoinNum, studyCoinPts,
       candyNum, candyPts,
       hasTierBreakdown: validIds.length > 0
     };
   }
 
   // 기존 단일 숫자 반환 호환 함수
-  function calculateLeagueScore(badges, capturedCount, candyCount, upgradePointSum = 0, bpCount = 0) {
+  function calculateLeagueScore(badges, capturedCount, candyCount, upgradePointSum = 0, bpCount = 0, studyCoinCount = 0) {
     return calculateLeagueScoreDetail({
       badges,
       capturedCountFallback: capturedCount,
       candyCount,
       upgradePointSum,
-      bpCount
+      bpCount,
+      studyCoinCount
     }).total;
   }
 
@@ -10280,6 +10560,9 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
       if (!currentUser.inventory.stars) currentUser.inventory.stars = {};
       currentUser.inventory.stars[numId] = 3;
 
+      addStudyCoins(1);
+      recordDailyQuizAndCheckCoin(true);
+      recordDailyQuizAndCheckCoin(true);
       addPartnerSolveCount(1);
       addPartnerSolveCount(1);
       purifyTwinStep = 1;
@@ -10292,7 +10575,8 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
       renderDexList();
       saveGameData();
       renderPokegearPurify();
-      showToast("✨ 쌍둥이 검증까지 정화 성공! 3성(★★★) 승급 및 강화·진화 사탕 20% 영구 할인이 적용되었습니다!");
+      showToast("✨ 쌍둥이 검증까지 정화 성공! ★★★ 승급 · 20% 할인 · 🪙탐구 코인 +1개!");
+
     } else {
       isPgPurifyLocked = true;
       playRetroSound('wrong');
@@ -10873,6 +11157,9 @@ const CLIENT_VERSION = "2026.12.04.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
           }
         }
 
+        if (typeof recordKstAttendance === 'function') {
+          recordKstAttendance(false);
+        }
         updateHud();
         renderScene();
 
@@ -11013,9 +11300,12 @@ const CLIENT_VERSION = "2026.12.04.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
   setInterval(syncTeacherDirectiveNow, 20000);
 
   function saveGameData() {
-    if (!currentUser.student_id) return;
+    if (!currentUser || !currentUser.student_id) return;
     if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
       currentUser.inventory = {};
+    }
+    if (typeof recordKstAttendance === 'function') {
+      recordKstAttendance(true);
     }
     const inv = currentUser.inventory;
     if (!inv.q_stats || typeof inv.q_stats !== 'object') inv.q_stats = {};
@@ -11338,6 +11628,8 @@ function updateHud() {
  if (pgCandyEl) pgCandyEl.innerText = Number(currentUser.candy_count) || 0;
 
  const invHud = currentUser.inventory || {};
+ const studyEl = document.getElementById('study-coin-display');
+ if (studyEl) studyEl.innerText = Number(invHud.study_coins) || 0;
  const bpEl = document.getElementById('bp-display');
  if (bpEl) bpEl.innerText = Number(invHud.bp) || 0;
 
@@ -11709,15 +12001,21 @@ function openBadgeStatusModal() {
       shiny_potion_5: { name: "다크 변색물약", icon: "💜", desc: "대표 파트너를 [다크] 이로치로 변화시킵니다. (계정당 1회)", usable_in: "field" }
     };
 
-    // 🌟 가방에서 직접 사용하는 BP 명예상점 아이템 메타 정의
+    // 🌟 가방에서 직접 사용하는 BP 명예상점 & 교환권/강화권 아이템 메타 정의
     const BAG_EXTRA_ITEM_DEFS = {
       bp_aura_gold: { name: "✨ 파트너 황금 오라", icon: "🌟", desc: "가방에서 사용하면 대표 파트너에 황금빛 오라를 적용/해제합니다.", usable_in: "all" },
       bp_aura_rainbow: { name: "🌈 파트너 무지개 오라", icon: "🌈", desc: "가방에서 사용하면 대표 파트너에 무지갯빛 오라를 적용/해제합니다.", usable_in: "all" },
       bp_egg_booster: { name: "🔋 알 부화 가속기 (+5칸)", icon: "🔋", desc: "가방에서 사용하면 현재 품고 있는 알의 게이지를 +5칸 충전합니다.", usable_in: "field" },
-      bp_friend_snack: { name: "🍖 파트너 친밀도 간식", icon: "🍖", desc: "가방에서 사용하면 대표 파트너의 친밀도를 즉시 +50 올립니다.", usable_in: "field" }
+      bp_friend_snack: { name: "🍖 파트너 친밀도 간식", icon: "🍖", desc: "가방에서 사용하면 대표 파트너의 친밀도를 즉시 +50 올립니다.", usable_in: "field" },
+      upgrade_ticket_1: { name: "⬆️ +1강 강화권", icon: "⬆️", desc: "가방에서 선택한 보유 포켓몬의 강화를 +1 올립니다. (최대 +5강)", usable_in: "field" },
+      upgrade_ticket_2: { name: "⬆️ +2강 강화권", icon: "⬆️", desc: "가방에서 선택한 보유 포켓몬의 강화를 +2 올립니다. (최대 +5강)", usable_in: "field" },
+      upgrade_ticket_3: { name: "⬆️ +3강 강화권", icon: "⬆️", desc: "가방에서 선택한 보유 포켓몬의 강화를 +3 올립니다. (최대 +5강)", usable_in: "field" },
+      ticket_normal: { name: "⚪ 일반 포켓몬 교환권", icon: "⚪", desc: "지정한 일반 포켓몬을 동일 등급 랜덤 포켓몬으로 교환합니다. (강화·별 승계)", usable_in: "field" },
+      ticket_rare: { name: "🔵 희귀 포켓몬 교환권", icon: "🔵", desc: "지정한 희귀 포켓몬을 동일 등급 랜덤 포켓몬으로 교환합니다. (강화·별 승계)", usable_in: "field" },
+      ticket_legendary: { name: "🟡 전설 포켓몬 교환권", icon: "🟡", desc: "지정한 전설 포켓몬을 동일 등급 랜덤 포켓몬으로 교환합니다. (강화·별 승계)", usable_in: "field" }
     };
 
-  // 🌟 BP 명예상점 전용 상품 14종 카탈로그
+  // 🌟 BP 명예상점 전용 상품 10종 카탈로그
   const BP_SHOP_ITEMS = [
     { item_id: "bp_aura_gold",     name: "✨ 파트너 황금 오라",       icon: "🌟", price: 100, desc: "배틀에서 대표 파트너 주위에 황금빛 오라가 빛납니다. (영구)", type: "unlock" },
     { item_id: "bp_aura_rainbow",  name: "🌈 파트너 무지개 오라",     icon: "🌈", price: 150, desc: "배틀에서 대표 파트너가 무지갯빛으로 화려하게 발광합니다. (영구)", type: "unlock" },
@@ -11732,14 +12030,28 @@ function openBadgeStatusModal() {
     { item_id: "bp_friend_snack",  name: "🍰 파트너 친밀도 간식",     icon: "🍰", price: 20, desc: "대표 파트너의 친밀도를 즉시 +50 올려 단짝(도주 방어)을 앞당깁니다.", type: "instant" }
   ];
 
+  // 🌟 정화·약점특훈·일일풀이(10제+60%+)·7일출석 전용 코인(study_coins) 상점 카탈로그
+  const STUDY_SHOP_ITEMS = [
+    { item_id: "upgrade_ticket_1", name: "⬆️ +1강 강화권",            icon: "⬆️", price: 3,  desc: "선택한 보유 포켓몬 강화를 +1 올립니다. (+5강 불가 · 초과 환급 불가)", type: "bag" },
+    { item_id: "upgrade_ticket_2", name: "⬆️ +2강 강화권",            icon: "⬆️", price: 6,  desc: "선택한 보유 포켓몬 강화를 +2 올립니다. (+5강 불가 · 초과 환급 불가)", type: "bag" },
+    { item_id: "upgrade_ticket_3", name: "⬆️ +3강 강화권",            icon: "⬆️", price: 9,  desc: "선택한 보유 포켓몬 강화를 +3 올립니다. (+5강 불가 · 초과 환급 불가)", type: "bag" },
+    { item_id: "ticket_normal",    name: "⚪ 일반 포켓몬 교환권",      icon: "⚪", price: 4,  desc: "보유 일반 포켓몬을 동일 등급 랜덤 개체로 교환합니다. (강화·별 승계)", type: "bag" },
+    { item_id: "ticket_rare",      name: "🔵 희귀 포켓몬 교환권",      icon: "🔵", price: 8,  desc: "보유 희귀 포켓몬을 동일 등급 랜덤 개체로 교환합니다. (강화·별 승계)", type: "bag" },
+    { item_id: "ticket_legendary", name: "🟡 전설 포켓몬 교환권",      icon: "🟡", price: 15, desc: "보유 전설 포켓몬을 동일 등급 랜덤 개체로 교환합니다. (강화·별 승계)", type: "bag" },
+    { item_id: "bp_shiny_ticket",  name: "🎨 이로치 변경권",           icon: "💎", price: 7,  desc: "대표 파트너(거대 포함)를 랜덤 이로치로 변색시킵니다.", type: "bag" },
+    { item_id: "giant_shiny_potion",name: "👑 거대 포켓몬 광택제",     icon: "👑", price: 12, desc: "대표 거대 포켓몬을 랜덤 이로치로 변색시킵니다.", type: "bag" }
+  ];
+
   let currentShopTab = 'candy';
 
   function switchShopTab(tab) {
     currentShopTab = tab;
     const cBtn = document.getElementById('shop-tab-candy');
     const bBtn = document.getElementById('shop-tab-bp');
+    const sBtn = document.getElementById('shop-tab-study');
     if (cBtn) cBtn.classList.toggle('active', tab === 'candy');
     if (bBtn) bBtn.classList.toggle('active', tab === 'bp');
+    if (sBtn) sBtn.classList.toggle('active', tab === 'study');
     openShopModal();
   }
 
@@ -11758,7 +12070,7 @@ function openBadgeStatusModal() {
     return Number(basePrice) || 10;
   }
 
-  // 상점 열기 (🍬 사탕 상점 / 🏅 BP 명예상점 2탭)
+  // 상점 열기 (🍬 사탕 상점 / 🏅 BP 명예상점 / 🪙 탐구 코인 상점)
   function openShopModal() {
     const modal = document.getElementById('shop-modal');
     const container = document.getElementById('shop-items-container');
@@ -11766,7 +12078,32 @@ function openBadgeStatusModal() {
     document.getElementById('shop-my-candy').innerText = currentUser.candy_count;
     const bpEl = document.getElementById('shop-my-bp');
     if (bpEl) bpEl.innerText = Number(inv.bp) || 0;
+    const studyEl = document.getElementById('shop-my-study');
+    if (studyEl) studyEl.innerText = Number(inv.study_coins) || 0;
     container.innerHTML = '';
+
+    if (currentShopTab === 'study') {
+      const curCoins = Number(inv.study_coins) || 0;
+      STUDY_SHOP_ITEMS.forEach(item => {
+        const itemIconHtml = item.sprite
+          ? `<img src="${item.sprite}" onerror="this.outerHTML='<span style=\\'font-size:22px;\\'>${item.icon || '🪙'}</span>'" style="width:26px; height:26px; object-fit:contain; image-rendering:pixelated;" alt="${item.name}">`
+          : `<span style="font-size:22px;">${item.icon || '🪙'}</span>`;
+
+        const row = document.createElement('div');
+        row.className = 'shop-item-row';
+        row.innerHTML = `
+          ${itemIconHtml}
+          <div class="shop-item-info">
+            <div class="shop-item-name">${item.name}</div>
+            <div class="shop-item-desc">${item.desc}</div>
+          </div>
+          <button class="shop-buy-btn" style="background:#ffd166; color:#111;" onclick="buyStudyItem('${item.item_id}')">🪙 ${item.price}개</button>
+        `;
+        container.appendChild(row);
+      });
+      modal.style.display = 'flex';
+      return;
+    }
 
     const todayStr = (typeof getKSTDateStr === 'function') ? getKSTDateStr() : new Date().toISOString().slice(0, 10);
     const poolList = Array.isArray(shopPool) ? shopPool : [];
@@ -11962,6 +12299,29 @@ function openBadgeStatusModal() {
     showToast(`🏅 [${item.name}] 교환 완료!`);
   }
 
+  function buyStudyItem(itemId) {
+    if (!currentUser.inventory) currentUser.inventory = {};
+    const inv = currentUser.inventory;
+    const item = STUDY_SHOP_ITEMS.find(i => i.item_id === itemId);
+    if (!item) return;
+
+    const curCoins = Number(inv.study_coins) || 0;
+    if (curCoins < item.price) {
+      playRetroSound('wrong');
+      showToast(`🪙 탐구 코인이 부족합니다! (${item.price}개 필요 / 보유 ${curCoins}개)`);
+      return;
+    }
+
+    inv.study_coins = curCoins - item.price;
+    inv[item.item_id] = (Number(inv[item.item_id]) || 0) + 1;
+
+    playRetroSound('fanfare');
+    updateHud();
+    saveGameData();
+    openShopModal();
+    showToast(`🪙 [${item.name}] 교환 완료! (가방에서 사용해 보세요)`);
+  }
+
   // 가방 열기 (배틀 중 / 필드 중 구분)
   let isBagInBattle = false;
   function openBagModal(inBattle) {
@@ -12056,6 +12416,12 @@ function openBadgeStatusModal() {
         } else if (k.startsWith('egg_') || k === 'mystic_egg') {
           btnText = '부화기에 넣기';
           extraStyle = 'background:#2a9d8f; color:#fff;';
+        } else if (String(k).startsWith('upgrade_ticket_')) {
+          btnText = '강화 대상 선택';
+          extraStyle = 'background:#e63946; color:#fff; font-weight:bold;';
+        } else if (String(k).startsWith('ticket_')) {
+          btnText = '교환 대상 선택';
+          extraStyle = 'background:#3a86ff; color:#fff; font-weight:bold;';
         }
 
         const row = document.createElement('div');
@@ -12140,6 +12506,22 @@ function openBadgeStatusModal() {
       saveGameData();
       closeBagModal();
       showToast(`✨ 대표 파트너가 [${randVar.prefix}] 이로치로 변색되었습니다!`);
+      return;
+    }
+
+    // 🌟 강화권(+1/+2/+3강) 사용 -> 보유 포켓몬 선택 모달
+    if (String(itemId).startsWith('upgrade_ticket_')) {
+      if (battleState.active) { showToast("필드에서만 사용할 수 있습니다!"); return; }
+      const addLv = Number(String(itemId).replace('upgrade_ticket_', '')) || 1;
+      openUpgradeTicketModal(itemId, addLv);
+      return;
+    }
+
+    // 🌟 등급별 포켓몬 교환권(일반/희귀/전설) 사용 -> 필터·검색 포함 보유 포켓몬 선택 모달
+    if (String(itemId).startsWith('ticket_')) {
+      if (battleState.active) { showToast("필드에서만 사용할 수 있습니다!"); return; }
+      const gradeKey = String(itemId).replace('ticket_', '').trim().toLowerCase();
+      openMonsterExchangeModal(itemId, gradeKey);
       return;
     }
 
@@ -12392,6 +12774,311 @@ function openBadgeStatusModal() {
 
     saveGameData();
     openBagModal(isBagInBattle);
+  }
+
+  function getMonSpriteUrl(monId) {
+    const baseId = (typeof isGiantMonsterId === 'function' && isGiantMonsterId(monId) && typeof toBaseMonsterId === 'function')
+      ? toBaseMonsterId(monId)
+      : Math.floor(Number(monId) || 1);
+    const monObj = Array.isArray(monsterPool) ? monsterPool.find(m => Number(m.id) === baseId) : null;
+    return (monObj && monObj.sprite)
+      ? monObj.sprite
+      : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${baseId}.png`;
+  }
+
+  function ensureTicketActionModal() {
+    let modal = document.getElementById('ticket-action-modal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'ticket-action-modal';
+    modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(0,0,0,0.78); z-index:9999; align-items:center; justify-content:center; padding:12px;';
+    modal.innerHTML = `
+      <div id="ticket-action-box" style="width:100%; max-width:440px; max-height:84vh; overflow-y:auto; background:#141927; border:2px solid #ffd166; border-radius:10px; padding:14px; color:#f1f5f9; box-shadow:0 12px 32px rgba(0,0,0,0.65);"></div>
+    `;
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  function closeTicketActionModal() {
+    const modal = document.getElementById('ticket-action-modal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  // 🌟 강화권(+1/+2/+3강) 보유 포켓몬 선택 및 5강 차단 / 4강 이하 초과 비환급 경고 모달
+  function openUpgradeTicketModal(ticketItemId, addLv) {
+    const modal = ensureTicketActionModal();
+    const box = document.getElementById('ticket-action-box');
+    const inv = currentUser.inventory || {};
+    inv.upgrades = inv.upgrades || {};
+    inv.stars = inv.stars || {};
+
+    const uniqueIds = [...new Set((currentUser.captured_ids || []).map(Number).filter(n => Number.isFinite(n) && n > 0))];
+    const listHtml = uniqueIds.length === 0
+      ? `<div style="text-align:center; color:#94a3b8; padding:20px 0; font-size:11px;">보유 중인 포켓몬이 없습니다.</div>`
+      : uniqueIds.map(id => {
+          const baseId = (typeof isGiantMonsterId === 'function' && isGiantMonsterId(id) && typeof toBaseMonsterId === 'function')
+            ? toBaseMonsterId(id) : Math.floor(id);
+          const mon = Array.isArray(monsterPool) ? monsterPool.find(m => Number(m.id) === baseId) : null;
+          const mName = mon ? mon.name : `No.${id}`;
+          const curLv = Number(inv.upgrades[id]) || 0;
+          const starCnt = Math.min(3, Math.max(1, Number(inv.stars[id]) || 1));
+          const isMax = curLv >= 5;
+          const nextLv = Math.min(5, curLv + addLv);
+          const overflowLv = Math.max(0, (curLv + addLv) - 5);
+
+          return `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px; margin-bottom:6px; background:#1c2336; border:1px solid ${isMax ? '#475569' : '#334155'}; border-radius:7px; opacity:${isMax ? '0.65' : '1'};">
+              <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                <img src="${getMonSpriteUrl(id)}" style="width:34px; height:34px; object-fit:contain; image-rendering:pixelated;" alt="${mName}">
+                <div style="min-width:0;">
+                  <div style="font-size:11px; font-weight:bold; color:#fff;">${mName} <span style="color:#ffd166;">+${curLv}강</span> <span style="color:#38bdf8; font-size:9px;">${'★'.repeat(starCnt)}</span></div>
+                  <div style="font-size:9px; color:${isMax ? '#f87171' : (overflowLv > 0 ? '#fbbf24' : '#94a3b8')};">
+                    ${isMax ? '이미 최대 강화(+5강) 도달 · 사용 불가' : `적용 시 +${nextLv}강${overflowLv > 0 ? ` (초과 +${overflowLv}강 환급 불가)` : ''}`}
+                  </div>
+                </div>
+              </div>
+              <button type="button" onclick="confirmUseUpgradeTicket('${ticketItemId}', ${addLv}, ${id})" style="padding:5px 9px; font-size:10px; font-weight:bold; border-radius:5px; border:1px solid ${isMax ? '#64748b' : '#ffd166'}; background:${isMax ? '#334155' : '#e63946'}; color:#fff; cursor:pointer; flex-shrink:0;">
+                ${isMax ? '사용불가' : '선택'}
+              </button>
+            </div>
+          `;
+        }).join('');
+
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="font-size:13px; font-weight:bold; color:#ffd166;">⬆️ +${addLv}강 강화권 대상 선택</div>
+        <button type="button" onclick="closeTicketActionModal()" style="background:#334155; color:#fff; border:none; border-radius:4px; padding:3px 8px; font-size:10px; cursor:pointer;">닫기</button>
+      </div>
+      <div style="font-size:9.5px; color:#cbd5e1; background:#0f172a; padding:7px 8px; border-radius:6px; margin-bottom:8px; line-height:1.45;">
+        • <b>+5강</b> 포켓몬은 강화권을 사용할 수 없습니다.<br>
+        • <b>+4강 이하</b> 포켓몬 선택 시 최종 강화치 및 초과분 환급 불가 여부를 한 번 더 확인합니다.
+      </div>
+      <div>${listHtml}</div>
+    `;
+    modal.style.display = 'flex';
+  }
+
+  function confirmUseUpgradeTicket(ticketItemId, addLv, targetMonId) {
+    const inv = currentUser.inventory || {};
+    inv.upgrades = inv.upgrades || {};
+    const curLv = Number(inv.upgrades[targetMonId]) || 0;
+
+    if (curLv >= 5) {
+      playRetroSound('wrong');
+      alert("⚠️ 이미 최대 강화(+5강)에 도달한 포켓몬이라 강화권을 사용할 수 없습니다!");
+      return;
+    }
+
+    const nextLv = Math.min(5, curLv + addLv);
+    const overflowLv = Math.max(0, (curLv + addLv) - 5);
+    const baseId = (typeof isGiantMonsterId === 'function' && isGiantMonsterId(targetMonId) && typeof toBaseMonsterId === 'function')
+      ? toBaseMonsterId(targetMonId) : Math.floor(targetMonId);
+    const mon = Array.isArray(monsterPool) ? monsterPool.find(m => Number(m.id) === baseId) : null;
+    const mName = mon ? mon.name : `No.${targetMonId}`;
+
+    const warnLine = overflowLv > 0
+      ? `\n\n⚠️ 주의: 최대 강화 상한(+5강)을 초과하는 +${overflowLv}강분은 소멸되며 환급되지 않습니다!`
+      : `\n\n⚠️ 주의: 강화권 사용 후에는 취소 및 환급이 되지 않습니다.`;
+
+    const ok = confirm(`[+${addLv}강 강화권]을 [${mName}]에게 사용하시겠습니까?\n\n현재 강화: +${curLv}강 ➔ 적용 후: +${nextLv}강${warnLine}`);
+    if (!ok) return;
+
+    if (!inv[ticketItemId] || inv[ticketItemId] <= 0) return;
+    inv[ticketItemId]--;
+    inv.upgrades[targetMonId] = nextLv;
+
+    closeTicketActionModal();
+    closeBagModal();
+    playRetroSound('fanfare');
+    updateHud();
+    saveGameData();
+    showToast(`⬆️ [${mName}]이(가) +${nextLv}강으로 강화되었습니다!`);
+  }
+
+  // 🌟 등급별 포켓몬 교환권(일반/희귀/전설) 필터·검색 모달
+  function openMonsterExchangeModal(ticketItemId, gradeKey) {
+    const modal = ensureTicketActionModal();
+    const box = document.getElementById('ticket-action-box');
+    const gradeLabelMap = {
+      normal: '⚪ 일반 포켓몬 교환권',
+      rare: '🔵 희귀 포켓몬 교환권',
+      legendary: '🟡 전설 포켓몬 교환권'
+    };
+    const titleText = gradeLabelMap[gradeKey] || '🎫 포켓몬 교환권';
+
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="font-size:13px; font-weight:bold; color:#ffd166;">${titleText}</div>
+        <button type="button" onclick="closeTicketActionModal()" style="background:#334155; color:#fff; border:none; border-radius:4px; padding:3px 8px; font-size:10px; cursor:pointer;">닫기</button>
+      </div>
+      <div style="font-size:9.5px; color:#cbd5e1; background:#0f172a; padding:7px 8px; border-radius:6px; margin-bottom:8px; line-height:1.45;">
+        • 보유 포켓몬 중 교환할 개체를 고르면 <b>동일 등급 랜덤 포켓몬</b>으로 교환됩니다.<br>
+        • 지정 포켓몬이 여러 마리면 <b>1마리만 차감</b>, 1마리만 등록된 경우 <b>제거 후 새 포켓몬 등록</b>되며 <b>강화·별 등급은 그대로 승계</b>됩니다.
+      </div>
+      <div style="display:flex; gap:6px; margin-bottom:8px;">
+        <input id="exch-search-input" type="text" placeholder="이름 또는 번호 검색..." oninput="renderExchangeCandidateList('${ticketItemId}', '${gradeKey}')" style="flex:1; padding:6px 8px; font-size:10.5px; background:#0f172a; color:#fff; border:1px solid #475569; border-radius:5px;">
+        <select id="exch-filter-select" onchange="renderExchangeCandidateList('${ticketItemId}', '${gradeKey}')" style="padding:6px; font-size:10px; background:#0f172a; color:#ffd166; border:1px solid #475569; border-radius:5px;">
+          <option value="all">전체</option>
+          <option value="upgraded">강화(+1↑) 보유</option>
+          <option value="star3">★★★(3성)</option>
+        </select>
+      </div>
+      <div id="exch-candidate-list"></div>
+    `;
+    modal.style.display = 'flex';
+    renderExchangeCandidateList(ticketItemId, gradeKey);
+  }
+
+  function matchMonsterGrade(monObj, gradeKey) {
+    const t = String((monObj && monObj.tier) || 'normal').toLowerCase().trim();
+    if (gradeKey === 'legendary') return t === 'legendary' || t === 'boss';
+    if (gradeKey === 'rare') return t === 'rare';
+    return t === 'normal' || !t;
+  }
+
+  function renderExchangeCandidateList(ticketItemId, gradeKey) {
+    const listEl = document.getElementById('exch-candidate-list');
+    if (!listEl) return;
+    const kw = String(document.getElementById('exch-search-input')?.value || '').trim().toLowerCase();
+    const filterMode = String(document.getElementById('exch-filter-select')?.value || 'all');
+
+    const inv = currentUser.inventory || {};
+    inv.upgrades = inv.upgrades || {};
+    inv.stars = inv.stars || {};
+    inv.catch_counts = inv.catch_counts || {};
+
+    const uniqueIds = [...new Set((currentUser.captured_ids || []).map(Number).filter(n => Number.isFinite(n) && n > 0 && n < 10000))];
+    const candidates = uniqueIds.filter(id => {
+      const baseId = Math.floor(id);
+      const mon = Array.isArray(monsterPool) ? monsterPool.find(m => Number(m.id) === baseId) : null;
+      if (!matchMonsterGrade(mon, gradeKey)) return false;
+
+      const mName = String((mon && mon.name) || '').toLowerCase();
+      if (kw && !mName.includes(kw) && !String(id).includes(kw)) return false;
+
+      const upgLv = Number(inv.upgrades[id]) || 0;
+      const starCnt = Math.min(3, Math.max(1, Number(inv.stars[id]) || 1));
+      if (filterMode === 'upgraded' && upgLv <= 0) return false;
+      if (filterMode === 'star3' && starCnt < 3) return false;
+      return true;
+    });
+
+    if (candidates.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center; color:#94a3b8; padding:18px 0; font-size:10.5px;">조건에 맞는 보유 포켓몬이 없습니다.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = candidates.map(id => {
+      const baseId = Math.floor(id);
+      const mon = Array.isArray(monsterPool) ? monsterPool.find(m => Number(m.id) === baseId) : null;
+      const mName = mon ? mon.name : `No.${id}`;
+      const upgLv = Number(inv.upgrades[id]) || 0;
+      const starCnt = Math.min(3, Math.max(1, Number(inv.stars[id]) || 1));
+      const cnt = Math.max(1, Number(inv.catch_counts[id]) || 1);
+
+      return `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px; margin-bottom:6px; background:#1c2336; border:1px solid #334155; border-radius:7px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <img src="${getMonSpriteUrl(id)}" style="width:34px; height:34px; object-fit:contain; image-rendering:pixelated;" alt="${mName}">
+            <div>
+              <div style="font-size:11px; font-weight:bold; color:#fff;">${mName} <span style="color:#94a3b8; font-size:9px;">#${id}</span></div>
+              <div style="font-size:9px; color:#cbd5e1;">보유: <b>${cnt}마리</b> · 강화: <b style="color:#ffd166;">+${upgLv}강</b> · <span style="color:#38bdf8;">${'★'.repeat(starCnt)}</span></div>
+            </div>
+          </div>
+          <button type="button" onclick="executeMonsterExchange('${ticketItemId}', '${gradeKey}', ${id})" style="padding:5px 9px; font-size:10px; font-weight:bold; border-radius:5px; border:1px solid #38bdf8; background:#2563eb; color:#fff; cursor:pointer;">
+            교환하기
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function executeMonsterExchange(ticketItemId, gradeKey, oldMonId) {
+    const inv = currentUser.inventory || {};
+    if (!inv[ticketItemId] || inv[ticketItemId] <= 0) return;
+
+    const pool = (Array.isArray(monsterPool) ? monsterPool : []).filter(m => {
+      const mid = Number(m.id);
+      return Number.isInteger(mid) && mid >= 1 && mid < 10000 && matchMonsterGrade(m, gradeKey);
+    });
+    if (pool.length === 0) {
+      playRetroSound('wrong');
+      showToast("해당 등급의 포켓몬 풀을 찾을 수 없습니다!");
+      return;
+    }
+
+    const pickedMon = pool[Math.floor(Math.random() * pool.length)];
+    const newMonId = Number(pickedMon.id);
+
+    inv[ticketItemId]--;
+    inv.upgrades = inv.upgrades || {};
+    inv.stars = inv.stars || {};
+    inv.catch_counts = inv.catch_counts || {};
+    inv.caught_order = Array.isArray(inv.caught_order) ? inv.caught_order.slice() : [];
+
+    const prevUpg = Number(inv.upgrades[oldMonId]) || 0;
+    const prevStar = Math.min(3, Math.max(1, Number(inv.stars[oldMonId]) || 1));
+    const oldCnt = Math.max(1, Number(inv.catch_counts[oldMonId]) || 1);
+
+    if (oldCnt > 1) {
+      inv.catch_counts[oldMonId] = oldCnt - 1;
+    } else {
+      inv.catch_counts[oldMonId] = 0;
+      currentUser.captured_ids = (currentUser.captured_ids || []).filter(cid => Number(cid) !== Number(oldMonId));
+      inv.caught_order = inv.caught_order.filter(cid => Number(cid) !== Number(oldMonId));
+      delete inv.upgrades[oldMonId];
+      delete inv.stars[oldMonId];
+    }
+
+    if (!currentUser.captured_ids.some(cid => Number(cid) === newMonId)) {
+      currentUser.captured_ids.push(newMonId);
+    }
+    inv.catch_counts[newMonId] = (Number(inv.catch_counts[newMonId]) || 0) + 1;
+    inv.caught_order = [newMonId, ...inv.caught_order.filter(cid => Number(cid) !== newMonId)];
+
+    if (prevUpg > 0) {
+      inv.upgrades[newMonId] = Math.min(5, Math.max(Number(inv.upgrades[newMonId]) || 0, prevUpg));
+    }
+    inv.stars[newMonId] = Math.min(3, Math.max(Number(inv.stars[newMonId]) || 1, prevStar));
+
+    if (Number(currentUser.partner_id) === Number(oldMonId) && oldCnt <= 1 && Number(oldMonId) !== newMonId) {
+      currentUser.partner_id = newMonId;
+      localStorage.setItem(`pkm_partner_${currentUser.student_id}`, String(newMonId));
+    }
+
+    closeBagModal();
+    playRetroSound('fanfare');
+    updateHud();
+    saveGameData();
+
+    const oldBaseId = Math.floor(oldMonId);
+    const oldMonObj = Array.isArray(monsterPool) ? monsterPool.find(m => Number(m.id) === oldBaseId) : null;
+    const oldName = oldMonObj ? oldMonObj.name : `No.${oldMonId}`;
+    const newName = pickedMon.name || `No.${newMonId}`;
+
+    const modal = ensureTicketActionModal();
+    const box = document.getElementById('ticket-action-box');
+    box.innerHTML = `
+      <div style="text-align:center; padding:8px 4px;">
+        <div style="font-size:13px; font-weight:bold; color:#ffd166; margin-bottom:10px;">✨ 포켓몬 교환 완료!</div>
+        <div style="display:flex; align-items:center; justify-content:center; gap:14px; margin:10px 0 14px;">
+          <div style="text-align:center;">
+            <img src="${getMonSpriteUrl(oldMonId)}" style="width:52px; height:52px; object-fit:contain; image-rendering:pixelated;" alt="${oldName}">
+            <div style="font-size:10px; color:#94a3b8; margin-top:4px;">${oldName}</div>
+          </div>
+          <div style="font-size:18px; color:#38bdf8; font-weight:bold;">➔</div>
+          <div style="text-align:center;">
+            <img src="${getMonSpriteUrl(newMonId)}" style="width:56px; height:56px; object-fit:contain; image-rendering:pixelated;" alt="${newName}">
+            <div style="font-size:11px; color:#fff; font-weight:bold; margin-top:4px;">${newName}</div>
+          </div>
+        </div>
+        <div style="font-size:10px; color:#cbd5e1; background:#0f172a; padding:8px; border-radius:6px; margin-bottom:12px;">
+          강화 <b>+${inv.upgrades[newMonId] || 0}강</b> · 별등급 <b>${'★'.repeat(inv.stars[newMonId] || 1)}</b> 승계 완료!
+        </div>
+        <button type="button" onclick="closeTicketActionModal()" style="padding:7px 18px; font-size:11px; font-weight:bold; background:#2563eb; color:#fff; border:none; border-radius:6px; cursor:pointer;">확인</button>
+      </div>
+    `;
+    modal.style.display = 'flex';
   }
 
 // =======================================================
