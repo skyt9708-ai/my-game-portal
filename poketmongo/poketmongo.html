@@ -3606,7 +3606,7 @@ function updateMovement(dt) {
         const pct = Math.round(dayRatio * 100);
         setTimeout(() => {
           playRetroSound('fanfare');
-          showToast(`🪙 일일 10제 & 당일 정답률 ${pct}% 달성! 탐구 코인 +${totalGranted}개 지급${sevenDayMsg}`);
+          showToast(`🪙 일일 10제 & 당일 정답률 ${pct}% 달성! 탐구 코인 +${totalGranted}개 지급${sevenDayMsg} · [🪙 탐구 상점] 강화/교환권·전당 점수 반영`);
         }, 350);
       }
     }
@@ -8070,12 +8070,12 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       avatar: "red",
       content: `
         <div style="background:#eef5fc; border-left:3px solid #3a86ff; padding:5px 8px; border-radius:4px; margin-bottom:6px; color:#1d3557;">
-          <b>⏱️ 타임어택:</b> 포켓기어에서 단원·난이도를 골라 <b>120초</b> 동안 Phase 3 문항에 도전하세요!
+          <b>⏱️ 타임어택:</b> 포켓기어 [타임어택] 탭에서 단원·난이도를 골라 <b>120초</b> 동안 도전하세요!
         </div>
         <ul style="padding-left:14px; margin:0; font-size:10px; line-height:1.55; color:#222;">
-          <li><b>🗼 배틀타워:</b> 배지 3개·전설 3성+5강 파트너·사탕 100개 조건 충족 시 입장 가능!</li>
-          <li><b>⚡ 서바이벌 룰:</b> 전설 포켓몬 상대로 심화 문제를 풀며 연승을 쌓아 <b>BP</b>를 획득합니다.</li>
-          <li><b>⚠️ 주의:</b> 단 <b>1문제라도 틀리면 즉시 퇴장</b>하니 신중하게 선택하세요!</li>
+          <li><b>🗼 배틀타워:</b> <b>금빛시티 '배틀타워 접수원' NPC</b>와 대화 후 배지 3개·전설 3성+5강 파트너·사탕 100개 조건 충족 시 입장!</li>
+          <li><b>⚡ 서바이벌 룰:</b> 전설 포켓몬 상대로 심화(Phase 3) 문제를 풀며 연승을 쌓아 <b>BP</b>를 획득합니다.</li>
+          <li><b>⚠️ 주의:</b> <b>1회 오답 시 즉시 퇴장</b>하니 신중하게 선택하세요!</li>
         </ul>
       `
     },
@@ -11628,10 +11628,24 @@ function updateHud() {
  if (pgCandyEl) pgCandyEl.innerText = Number(currentUser.candy_count) || 0;
 
  const invHud = currentUser.inventory || {};
+ const studyCoinsVal = Number(invHud.study_coins) || 0;
+ const bpVal = Number(invHud.bp) || 0;
+
  const studyEl = document.getElementById('study-coin-display');
- if (studyEl) studyEl.innerText = Number(invHud.study_coins) || 0;
+ if (studyEl) studyEl.innerText = studyCoinsVal;
+ const studyBox = document.getElementById('hud-study-box');
+ if (studyBox) {
+   studyBox.style.boxShadow = studyCoinsVal > 0 ? '0 0 8px rgba(255, 209, 102, 0.45)' : 'none';
+   studyBox.style.borderColor = studyCoinsVal > 0 ? '#ffe066' : '#ffd166';
+ }
+
  const bpEl = document.getElementById('bp-display');
- if (bpEl) bpEl.innerText = Number(invHud.bp) || 0;
+ if (bpEl) bpEl.innerText = bpVal;
+ const bpBox = document.getElementById('hud-bp-box');
+ if (bpBox) {
+   bpBox.style.boxShadow = bpVal > 0 ? '0 0 8px rgba(76, 201, 240, 0.4)' : 'none';
+   bpBox.style.borderColor = bpVal > 0 ? '#72efdd' : '#4cc9f0';
+ }
 
  const eggBadge = document.getElementById('hud-egg-badge');
  const eggDisp = document.getElementById('egg-display');
@@ -12052,6 +12066,24 @@ function openBadgeStatusModal() {
     if (cBtn) cBtn.classList.toggle('active', tab === 'candy');
     if (bBtn) bBtn.classList.toggle('active', tab === 'bp');
     if (sBtn) sBtn.classList.toggle('active', tab === 'study');
+
+    const anchorEl = document.getElementById('shop-list');
+    let descEl = document.getElementById('shop-tab-desc');
+    if (!descEl && anchorEl && anchorEl.parentNode) {
+      descEl = document.createElement('div');
+      descEl.id = 'shop-tab-desc';
+      descEl.style.cssText = 'font-size:10px; line-height:1.4; padding:5px 8px; margin-bottom:6px; border-radius:5px; background:#111827; border:1px solid #334155; color:#e2e8f0;';
+      anchorEl.parentNode.insertBefore(descEl, anchorEl);
+    }
+    if (descEl) {
+      if (tab === 'candy') {
+        descEl.innerHTML = '🍬 <b>사탕 상점:</b> 배틀·포획으로 모은 사탕으로 몬스터볼·부화기·파트너 성장 아이템을 구매합니다.';
+      } else if (tab === 'bp') {
+        descEl.innerHTML = '🏅 <b>BP 명예상점:</b> BP(금빛시티 배틀타워 포인트)로 특별한 아이템을 구매합니다[cite: 5].';
+      } else {
+        descEl.innerHTML = '🪙 <b>탐구 상점:</b> 정화·약점특훈·일일 10제(60%+ 오답률 관리)·7일 연속 출석 코인으로 더 특별한 아이템을 구매합니다.';
+      }
+    }
     openShopModal();
   }
 
