@@ -1245,15 +1245,18 @@
     z-index: 150; padding: 10px 12px; box-sizing: border-box;
   }
   .shop-card, .bag-card {
-    width: 100%; max-width: 360px; background: #141824; border: 3px solid #ffd166;
+    width: 100%; max-width: 360px; height: 100%; max-height: 100%;
+    background: #141824; border: 3px solid #ffd166;
     border-radius: 8px; padding: 10px 12px; box-shadow: 0 0 25px rgba(255, 209, 102, 0.35);
-    display: flex; flex-direction: column; gap: 8px; max-height: 100%; overflow: hidden; animation: popIn 0.3s ease;
+    display: flex; flex-direction: column; gap: 6px; overflow: hidden; animation: popIn 0.3s ease;
   }
   .rank-card, .lb-card {
     max-height: 100% !important;
   }
   .shop-list, .bag-list {
-    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column; align-content: flex-start;
+    gap: 6px; padding-right: 2px;
   }
   .shop-item-row, .bag-item-row {
     background: #1c2333; border: 1.5px solid #2e3852; border-radius: 5px;
@@ -1628,9 +1631,9 @@
         <span id="fever-indicator" class="buff-badge fever-badge">🔥 피버 30s</span>
         <span id="hud-combo-badge" style="display:none; background:#3b0d11; border:1px solid #ff758f; color:#ffccd5; padding:2px 5px; border-radius:4px; font-weight:bold;">⚡ <span id="combo-display">0</span>연승</span>
         <span id="hud-egg-badge" onclick="toggleBagModal(false)" title="가방에서 알 부화 확인" style="display:none; background:#1b4332; border:1px solid #52b788; color:#b7e4c7; padding:2px 5px; border-radius:4px; font-weight:bold; cursor:pointer;">🥚 <span id="egg-display">0/10</span></span>
-        <span id="hud-study-box" onclick="openShopModal(); switchShopTab('study');" title="탐구 코인 상점 열기" style="background:#261f0d; border:1px solid #ffd166; color:#ffd166; padding:2px 5px; border-radius:4px; font-weight:bold; cursor:pointer;">🪙 <span id="study-coin-display">0</span></span>
-        <span id="hud-bp-box" style="background:#1e2436; border:1px solid #4cc9f0; color:#4cc9f0; padding:2px 5px; border-radius:4px; font-weight:bold;">🏅 <span id="bp-display">0</span></span>
-        <span id="hud-candy-box" style="padding:2px 5px; border-radius:4px; font-weight:bold;">🍬 <span id="candy-display">0</span></span>
+        <span id="hud-study-box" title="보유 탐구 코인" style="background:linear-gradient(135deg,#3a2a07 0%,#241904 100%); border:1.5px solid #ffd166; color:#ffe66d; padding:2px 6px; border-radius:5px; font-weight:bold; white-space:nowrap; flex-shrink:0; box-shadow:0 0 6px rgba(255,209,102,0.38);">🪙 <span id="study-coin-display">0</span></span>
+        <span id="hud-bp-box" title="보유 BP(배틀 포인트)" style="background:linear-gradient(135deg,#132a44 0%,#0b1726 100%); border:1.5px solid #4cc9f0; color:#90e0ef; padding:2px 6px; border-radius:5px; font-weight:bold; white-space:nowrap; flex-shrink:0; box-shadow:0 0 6px rgba(76,201,240,0.38);">🏅 <span id="bp-display">0</span></span>
+        <span id="hud-candy-box" title="보유 사탕" style="background:#2d1622; border:1px solid #ff758f; color:#ffccd5; padding:2px 6px; border-radius:5px; font-weight:bold; white-space:nowrap; flex-shrink:0;">🍬 <span id="candy-display">0</span></span>
       </div>
     </div>
 
@@ -1642,7 +1645,8 @@
       </div>
       <div class="hud-action-group">
         <span class="hud-btn" style="border-color:#a8dadc; color:#a8dadc; cursor:pointer;" onclick="toggleBagModal(false)">🎒 가방</span>
-        <span id="hud-pokegear-btn" class="hud-btn" style="border-color:#4cc9f0; color:#4cc9f0; font-weight:bold; cursor:pointer;" onclick="togglePokegear('dex')">📱 포켓기어<span id="quest-alert-dot" class="quest-notify-dot" style="display:none;"></span></span>
+        <span id="hud-quest-quick-btn" class="hud-btn" style="border-color:#06d6a0; color:#80ed99; font-weight:bold; cursor:pointer; background:#102926; box-shadow:0 0 5px rgba(6,214,160,0.28);" onclick="openPokegear('quest')">📋 미션</span>
+        <span id="hud-pokegear-btn" class="hud-btn" style="border-color:#ffd166; color:#ffd166; font-weight:bold; cursor:pointer; background:#29220d; box-shadow:0 0 6px rgba(255,209,102,0.32);" onclick="togglePokegear('dex')">📱 포켓기어<span id="quest-alert-dot" class="quest-notify-dot" style="display:none;"></span></span>
         <span class="hud-btn" style="border-color:#9d4edd; color:#e0aaff; cursor:pointer;" onclick="toggleControllerPad()">🕹️ 패드</span>
       </div>
     </div>
@@ -1936,6 +1940,8 @@
           <button class="shop-tab-btn" id="shop-tab-bp" onclick="switchShopTab('bp')">🏅 BP 명예상점</button>
           <button class="shop-tab-btn" id="shop-tab-study" onclick="switchShopTab('study')">🪙 탐구 상점</button>
         </div>
+        <div id="shop-tab-desc" style="font-size:10px; line-height:1.42; padding:6px 8px; border-radius:5px; background:#111827; border:1px solid #334155; color:#e2e8f0; word-break:keep-all;"></div>
+        <div class="shop-list" id="shop-items-container"></div>
         <div class="shop-list" id="shop-items-container"></div>
         <button class="btn-close-rank" onclick="closeShopModal()">상점 나가기 (X)</button>
       </div>
@@ -2971,7 +2977,7 @@ function updateMovement(dt) {
           const steps = (Number(currentUser.inventory.walk_steps) || 0) + 1;
           if (steps >= reqSteps) {
             currentUser.inventory.walk_steps = 0;
-            currentUser.inventory.friendship = Math.min(255, (Number(currentUser.inventory.friendship) || 0) + 10);
+            addPokemonFriendship(currentUser.partner_id, 10);
             let eggWalkMsg = '';
             if (currentUser.inventory.incubator_active) {
               const maxP = Number(currentUser.inventory.egg_max) || 10;
@@ -3733,7 +3739,83 @@ function updateMovement(dt) {
       return String(prefixMatch.unit || prefixMatch['단원']).trim();
     }
 
-    return (typeof BIOME_LABELS !== 'undefined' && BIOME_LABELS[z]) || z.toUpperCase();
+    // 3순위: rawZone이 이미 시트의 unit 명칭과 일치하거나 BIOME_LABELS에 있는 경우 보정
+    const directUnit = maps.find(m => String(m.unit || m['단원'] || '').trim().toLowerCase() === z);
+    if (directUnit) return String(directUnit.unit || directUnit['단원']).trim();
+
+    if (typeof BIOME_LABELS !== 'undefined' && BIOME_LABELS[z]) {
+      return String(BIOME_LABELS[z]).trim();
+    }
+    return String(rawZone || '').trim() || '기타 단원';
+  }
+
+  // 🌟 특정 단원(unitName)이 출제되는 맵 이름 목록 조회 (중복 제거)
+  function getMapsByUnitName(unitName) {
+    const target = String(unitName || '').trim();
+    if (!target) return [];
+    const maps = (typeof getTaMapsList === 'function')
+      ? getTaMapsList()
+      : (Array.isArray(window.mapMeta) ? window.mapMeta : []);
+
+    const names = [];
+    maps.forEach(m => {
+      const u = String(m.unit || m['단원'] || '').trim();
+      const mapLabel = String(m.name || m.map_id || '').trim();
+      if (u === target && mapLabel && !names.includes(mapLabel)) {
+        names.push(mapLabel);
+      }
+    });
+    return names;
+  }
+
+  // 🌟 단원(unitName)별 누적 풀이 수 및 정답률 상세 계산
+  function getUnitAccuracyDetail(unitName, minAttempts = 5, reqAccuracy = 60) {
+    const targetUnit = String(unitName || '').trim();
+    const needAttempts = Math.max(1, Number(minAttempts) || 5);
+    const needAccuracy = Number(reqAccuracy) || 60;
+
+    const unitQids = new Set();
+    (Array.isArray(battlePool) ? battlePool : []).forEach(row => {
+      const qid = String((row && (row.qid || row.battle_id || row.id)) || '').trim();
+      if (!qid) return;
+      const rowUnit = resolveUnitNameByZone(row.zone || row.zone_tag || '');
+      if (rowUnit === targetUnit) {
+        unitQids.add(qid);
+      }
+    });
+
+    const qStats = (currentUser && currentUser.inventory && currentUser.inventory.q_stats) || {};
+    let attempts = 0;
+    let wrong = 0;
+    unitQids.forEach(qid => {
+      const pair = qStats[qid];
+      if (Array.isArray(pair)) {
+        attempts += Number(pair[0]) || 0;
+        wrong += Number(pair[1]) || 0;
+      }
+    });
+
+    const correct = Math.max(0, attempts - wrong);
+    const hasEnoughAttempts = attempts >= needAttempts;
+    const accuracyPct = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
+    const ok = hasEnoughAttempts && accuracyPct >= needAccuracy;
+
+    return {
+      unitName: targetUnit,
+      attempts,
+      correct,
+      wrong,
+      minAttempts: needAttempts,
+      hasEnoughAttempts,
+      accuracyPct,
+      reqAccuracy: needAccuracy,
+      ok
+    };
+  }
+
+  // 🌟 단원 정답률(%) 수치 반환 헬퍼
+  function getUnitAccuracy(unitName) {
+    return getUnitAccuracyDetail(unitName).accuracyPct;
   }
 
   // 🌟 [추가] 학생 개인의 취약 단원(zone) 및 세부주제(sub_topic) 분석기
@@ -3912,6 +3994,7 @@ function updateMovement(dt) {
           '<div style="font-size:28px;">🏆</div>' +
           '<div style="font-size:13px; font-weight:bold; color:#2a9d8f;">오늘의 취약단원 주관식 특훈 완료! (' + DAILY_LIMIT + '/' + DAILY_LIMIT + ')</div>' +
           '<div style="font-size:10.5px; color:#555; line-height:1.5;">오늘의 주관식 복습 보상을 모두 획득했습니다. 내일 다시 도전하세요!</div>' +
+          '<div style="margin-top:4px; padding:5px 8px; background:#fff9db; border:1px solid #f59f00; border-radius:5px; font-size:10px; color:#5c3c00; font-weight:bold;">🪙 탐구 코인 쓰임새: [🪙 탐구 상점] 강화권·교환권·알·포션 교환 및 전당 점수 반영</div>' +
         '</div>';
       return;
     }
@@ -4064,7 +4147,7 @@ function updateMovement(dt) {
       updateHud();
       saveGameData();
       renderPokegearCipher();
-      showToast("🎉 주관식 정답! 🍬 사탕 +2개" + eggMsg);
+      showToast("🎉 주관식 정답! 🍬 사탕 +2개" + eggMsg + setCoinMsg);
     } else {
       if (currentUser.inventory.star3_training) {
         currentUser.inventory.star3_training.count = 0;
@@ -4656,11 +4739,13 @@ function getGiantShinyVariant(monId) {
     return SHINY_CONFIG.variants[0];
   }
 
-  // 🌟 [추가] 파트너 친밀도(0~255) 단계 반환 헬퍼
+  const MAX_FRIENDSHIP = 1000;
+
+  // 🌟 [개편] 파트너 친밀도(0~1000) 단계 반환 헬퍼
   function getPartnerFriendshipInfo() {
-    const val = (currentUser.inventory && Number(currentUser.inventory.friendship)) || 0;
-    if (val >= 180) return { val, tier: 2, badge: '❤️ 단짝 파트너' };
-    if (val >= 80)  return { val, tier: 1, badge: '😊 친근함' };
+    const val = Math.min(MAX_FRIENDSHIP, (currentUser.inventory && Number(currentUser.inventory.friendship)) || 0);
+    if (val >= 700) return { val, tier: 2, badge: '❤️ 단짝 파트너' };
+    if (val >= 300) return { val, tier: 1, badge: '😊 친근함' };
     return { val, tier: 0, badge: '🌱 어색함' };
   }
 
@@ -5571,7 +5656,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       // 🌟 [추가] 대표 파트너 동행 시 친밀도 +15 & 동행 문제 풀이 수 +1 누적 + HUD 실시간 갱신
       if (currentUser.partner_id) {
         if (!currentUser.inventory) currentUser.inventory = {};
-        currentUser.inventory.friendship = Math.min(255, (Number(currentUser.inventory.friendship) || 0) + 15);
+        addPokemonFriendship(currentUser.partner_id, 15);
         addPartnerSolveCount(1);
         try {
           if (typeof updateBattlePartnerHud === 'function') {
@@ -6129,7 +6214,8 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
             gainCandy += 1;
             throwBonusTag = '✨ EXCELLENT! 사탕 +1';
           } else {
-            currentUser.inventory.friendship = Math.min(255, (Number(currentUser.inventory.friendship) || 0) + 20);
+            addPokemonFriendship(targetMonId, 20);
+            if (currentUser.partner_id && Number(currentUser.partner_id) !== targetMonId) addPokemonFriendship(currentUser.partner_id, 20);
             throwBonusTag = '✨ EXCELLENT! 친밀도 +20';
           }
         } else if (mistakes === 1) {
@@ -6138,11 +6224,13 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
             currentUser.inventory.egg_progress = Math.min(maxP, (Number(currentUser.inventory.egg_progress) || 0) + 1);
             throwBonusTag = '🎯 GREAT! 알 게이지 +1';
           } else {
-            currentUser.inventory.friendship = Math.min(255, (Number(currentUser.inventory.friendship) || 0) + 15);
+            addPokemonFriendship(targetMonId, 15);
+            if (currentUser.partner_id && Number(currentUser.partner_id) !== targetMonId) addPokemonFriendship(currentUser.partner_id, 15);
             throwBonusTag = '🎯 GREAT! 친밀도 +15';
           }
         } else {
-          currentUser.inventory.friendship = Math.min(255, (Number(currentUser.inventory.friendship) || 0) + 25);
+          addPokemonFriendship(targetMonId, 25);
+          if (currentUser.partner_id && Number(currentUser.partner_id) !== targetMonId) addPokemonFriendship(currentUser.partner_id, 25);
           throwBonusTag = '👍 NICE! 친밀도 +25';
         }
       }
@@ -6852,67 +6940,43 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
   }
 
  // 🌟 관장이 속한 맵 단원(unit)의 누적 풀이 수 및 정답률 산출
- function getGymUnitAccuracyInfo(gym) {
- const reqAccuracy = Number(gym && gym.reqAccuracy) || 60;
- const minAttempts = Number(gym && gym.minUnitAttempts) || 5;
- const zoneCandidates = [
- gym && gym.badgeId,
- gym && gym.typeKey,
- currentMapId
- ].filter(Boolean);
+  function getGymUnitAccuracyInfo(gym) {
+    const reqAccuracy = Number(gym && gym.reqAccuracy) || 60;
+    const minAttempts = Number(gym && gym.minUnitAttempts) || 5;
+    const zoneCandidates = [
+      gym && gym.badgeId,
+      gym && gym.typeKey,
+      currentMapId
+    ].filter(Boolean);
 
- let unitName = '해당 단원';
- for (const z of zoneCandidates) {
- const resolved = (typeof resolveUnitNameByZone === 'function') ? resolveUnitNameByZone(z) : '';
- if (resolved && resolved !== '기타 단원') {
- unitName = resolved;
- break;
- }
- }
+    let unitName = '해당 단원';
+    for (const z of zoneCandidates) {
+      const resolved = resolveUnitNameByZone(z);
+      if (resolved && resolved !== '기타 단원') {
+        unitName = resolved;
+        break;
+      }
+    }
 
- const unitQids = new Set();
- (Array.isArray(battlePool) ? battlePool : []).forEach(row => {
- const qid = String((row && (row.qid || row.battle_id || row.id)) || '').trim();
- if (!qid) return;
- const rowUnit = (typeof resolveUnitNameByZone === 'function')
- ? resolveUnitNameByZone(row.zone || row.zone_tag || '')
- : '';
- if (rowUnit === unitName) {
- unitQids.add(qid);
- }
- });
+    const detail = getUnitAccuracyDetail(unitName, minAttempts, reqAccuracy);
+    const rawMaps = getMapsByUnitName(unitName);
+    const fallbackMap = (gym && gym.mapLabel)
+      || (typeof GOLD_MAPS !== 'undefined' && gym && gym.badgeId && GOLD_MAPS[gym.badgeId] && GOLD_MAPS[gym.badgeId].name)
+      || '';
+    const mapList = rawMaps.length > 0 ? rawMaps : (fallbackMap ? [fallbackMap] : []);
+    const mapHint = mapList.length > 0 ? ` · 출제 맵: ${mapList.join(', ')}` : '';
 
- const qStats = (currentUser && currentUser.inventory && currentUser.inventory.q_stats) || {};
- let attempts = 0;
- let wrong = 0;
- unitQids.forEach(qid => {
- const pair = qStats[qid];
- if (Array.isArray(pair)) {
- attempts += Number(pair[0]) || 0;
- wrong += Number(pair[1]) || 0;
- }
- });
+    const statusText = !detail.hasEnoughAttempts
+      ? `${unitName}${mapHint} 풀이 ${detail.attempts}/${detail.minAttempts}회 (정답률 ${detail.accuracyPct}% / 목표 ${detail.reqAccuracy}%)`
+      : `${unitName}${mapHint} 정답률 ${detail.accuracyPct}%/${detail.reqAccuracy}% (${detail.correct}/${detail.attempts}제)`;
 
- const correct = Math.max(0, attempts - wrong);
- const hasEnoughAttempts = attempts >= minAttempts;
- const accuracyPct = attempts > 0 ? Math.round((correct / attempts) * 100) : 0;
- const ok = hasEnoughAttempts && accuracyPct >= reqAccuracy;
-
- const statusText = attempts < minAttempts
- ? `${unitName} 풀이 ${attempts}/${minAttempts}회 (정답률 ${accuracyPct}% / 목표 ${reqAccuracy}%)`
- : `${unitName} 정답률 ${accuracyPct}%/${reqAccuracy}% (${correct}/${attempts}제)`;
-
- return {
- ok,
- unitName,
- attempts,
- correct,
- minAttempts,
- accuracyPct,
- reqAccuracy,
- statusText
- };
- }
+    return {
+      ...detail,
+      mapList,
+      mapHint,
+      statusText
+    };
+  }
 
  // 🌟 2배 상향된 관장 도전 조건(해당 속성·해당 속성 전설·강화 마릿수·100,000번대·단원 정답률) 통합 판정
  function checkGymChallengeRequirement(gym) {
@@ -7437,12 +7501,12 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     const input = document.getElementById('npc-quiz-input');
     const closeBtn = document.getElementById('npc-close-btn');
 
-    nameElem.innerText = npc.name || "🗼 배틀타워 접수원";
-    typeElem.innerText = "최상위 서바이벌";
+    nameElem.innerText = npc.name || "🗼 금빛시티 배틀타워 접수원";
+    typeElem.innerText = "금빛시티 · 최상위 서바이벌";
     input.style.display = 'none';
 
     if (!check.ok) {
-      dialogBody.innerHTML = `${npc.dialog || '최정예 트레이너만 도전할 수 있는 배틀타워입니다!'}<br><br>` +
+      dialogBody.innerHTML = `<b>[금빛시티 배틀타워 접수원]</b> ${npc.dialog || '최정예 트레이너만 도전할 수 있는 배틀타워입니다!'}<br><br>` +
         `<b style="color:#d90429;">⛔ 입장 조건 미달:</b><br>` +
         check.reasons.map(r => `• ${r}`).join('<br>') +
         `<br><br><span style="font-size:10px; color:#555;">🏅 보유 BP: <b>${myBp} BP</b> · 최고 기록: <b>${bestStreak}연승</b></span>`;
@@ -7911,17 +7975,20 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         : `<span style="font-size:9px; color:#64748b;">🔒 미달성</span>`;
 
       const progressLabel = rank.progressText || rank.reqText || '';
+      item.style.minWidth = '0';
+      item.style.maxWidth = '100%';
+      item.style.overflowX = 'hidden';
       item.innerHTML = `
-        <div class="rank-item-top" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <span class="rank-name" style="color:${rank.unlocked ? rank.color : '#94a3b8'}; white-space:nowrap; word-break:keep-all; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis;">
+        <div class="rank-item-top" style="display:flex; justify-content:space-between; align-items:center; gap:6px; min-width:0; width:100%;">
+          <span class="rank-name" style="color:${rank.unlocked ? rank.color : '#94a3b8'}; white-space:nowrap; word-break:keep-all; flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis;">
             ${isEquipped ? '▶ ' : ''}${rank.title}
           </span>
-          <div style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;">
+          <div style="display:inline-flex; align-items:center; gap:4px; flex:0 0 auto; flex-shrink:0; white-space:nowrap;">
             ${actionBtnHtml}
           </div>
         </div>
-        ${progressLabel ? `<div class="rank-req" style="margin-top:4px; font-size:10px; line-height:1.35; word-break:keep-all; ${isEquipped ? 'color:#ffd166;' : ''}">${progressLabel}</div>` : ''}
-        <div class="rank-desc" style="margin-top:3px; line-height:1.4; word-break:keep-all;">${rank.desc}</div>
+        ${progressLabel ? `<div class="rank-req" style="margin-top:4px; font-size:10px; line-height:1.35; word-break:keep-all; overflow-wrap:anywhere; ${isEquipped ? 'color:#ffd166;' : ''}">${progressLabel}</div>` : ''}
+        <div class="rank-desc" style="margin-top:3px; line-height:1.4; word-break:keep-all; overflow-wrap:anywhere;">${rank.desc}</div>
       `;
       listElem.appendChild(item);
     });
@@ -8057,9 +8124,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
           <b>🪙 탐구 코인 모으기:</b> 학습 성취로 코인을 모아 <b>[🪙 탐구 상점]</b>에서 쓸 수 있어요!
         </div>
         <ul style="padding-left:14px; margin:0; font-size:10px; line-height:1.55; color:#222;">
-          <li><b>🟣 그림자 정화:</b> 100보 동행 후 쌍둥이 문제 정화 시 <b>코인 +1개</b>!</li>
-          <li><b>🔐 약점 특훈:</b> 일일 특훈 세트 완주 시 <b>코인 +1개</b>!</li>
-          <li><b>📊 일일 10제 & 7일 연속:</b> 당일 10문제 이상·정답률 60%+ 즉시 지급 및 구간 가산, <b>7일 연속 출석 완주 시 +10코인</b>!</li>
+          <li><b>🟣 그림자 정화:</b> 100보 동행 후 포켓기어 [정화]에서 쌍둥이 문제 정화 시 <b>코인 +1개</b> &amp; 사탕 20% 할인!</li>
+          <li><b>🔐 약점 특훈:</b> 포켓기어 [약점특훈] 일일 3문제 세트 완주 시 <b>코인 +1개</b> (문제당 🍬+2 &amp; 🥚+1)!</li>
+          <li><b>📊 일일 10제 &amp; 7일 연속:</b> 당일 10문제 이상·정답률 60%+ 즉시 지급(70%/80%+ 구간 가산), <b>7일 연속 출석 완주 시 +10코인</b>!</li>
         </ul>
       `
     },
@@ -8073,25 +8140,25 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
           <b>⏱️ 타임어택:</b> 포켓기어 [타임어택] 탭에서 단원·난이도를 골라 <b>120초</b> 동안 도전하세요!
         </div>
         <ul style="padding-left:14px; margin:0; font-size:10px; line-height:1.55; color:#222;">
-          <li><b>🗼 배틀타워:</b> <b>금빛시티 '배틀타워 접수원' NPC</b>와 대화 후 배지 3개·전설 3성+5강 파트너·사탕 100개 조건 충족 시 입장!</li>
-          <li><b>⚡ 서바이벌 룰:</b> 전설 포켓몬 상대로 심화(Phase 3) 문제를 풀며 연승을 쌓아 <b>BP</b>를 획득합니다.</li>
+          <li><b>🗼 배틀타워 위치:</b> <b>금빛시티 '배틀타워 접수원' NPC</b>와 대화 후 배지 3개·전설 3성+5강 파트너·사탕 100개 조건 충족 시 입장!</li>
+          <li><b>⚡ 서바이벌 룰:</b> 전설 포켓몬 상대로 심화(Phase 3) 문제를 풀며 연승을 쌓아 <b>🏅 BP</b>를 획득합니다.</li>
           <li><b>⚠️ 주의:</b> <b>1회 오답 시 즉시 퇴장</b>하니 신중하게 선택하세요!</li>
         </ul>
       `
     },
     {
       step: 8,
-      title: "🎫 강화·교환권 & 🏆 전당 도전",
+      title: "🎫 강화·교환권 & 🏆 전당/단원 조건",
       speaker: "오키드 박사",
       avatar: "prof_oak",
       content: `
         <div style="background:#e6fcf5; border-left:3px solid #0ca678; padding:5px 8px; border-radius:4px; margin-bottom:6px; color:#0b7285;">
-          <b>🎫 강화권 & 교환권:</b> 탐구 상점에서 얻은 권은 <b>[🎒 가방]</b>에서 바로 사용할 수 있습니다!
+          <b>🎫 강화권 &amp; 교환권:</b> 탐구 상점에서 얻은 권은 <b>[🎒 가방]</b>에서 바로 사용할 수 있습니다!
         </div>
         <ul style="padding-left:14px; margin:0; font-size:10px; line-height:1.55; color:#222;">
-          <li><b>⬆️ 강화권(+1~+3강):</b> 최대 +5강까지 강화(초과분 환급 불가)</li>
+          <li><b>⬆️ 강화권(+1~+3강):</b> 대표 파트너를 최대 +5강까지 강화(초과분 환급 불가)</li>
           <li><b>🔄 교환권(일반/희귀/전설):</b> 동일 등급 랜덤 개체로 교환하며 <b>강화·별 등급 승계</b></li>
-          <li><b>🏆 전당 & 관장:</b> 코인도 전당 점수에 반영되며, 관장 도전 시 <b>해당 맵 단원 정답률</b> 조건을 함께 충족해야 합니다!</li>
+          <li><b>🏆 전당 &amp; 단원 조건:</b> 코인도 전당 점수에 반영되며, 관장 도전 시 <b>해당 맵 단원 최소 풀이 수·정답률</b> 조건을 함께 충족해야 합니다!</li>
         </ul>
       `
     }
@@ -9186,7 +9253,8 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
 
   function calcTimeAttackRewardBundle() {
     const diff = timeAttackState.selectedDiff;
-    const c = timeAttackState.correctCount;
+    const c = Math.max(0, Number(timeAttackState.correctCount) || 0);
+    const w = Math.max(0, Number(timeAttackState.wrongCount) || 0);
     const weak = timeAttackState.isWeakUnit;
 
     const baseBp = diff === '상' ? 10 : (diff === '중' ? 7 : 4);
@@ -9196,9 +9264,24 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     const weakCandyBonus = weak ? (diff === '상' ? 3 : 2) : 0;
     const weakBpBonus = weak ? 5 : 0;
 
+    // 정답 개수 기준 기본 탐구 코인 + 오답 횟수 차등 보정
+    let baseCoin = 0;
+    if (c >= 12) baseCoin = 4;
+    else if (c >= 8) baseCoin = 3;
+    else if (c >= 5) baseCoin = 2;
+    else if (c >= 2) baseCoin = 1;
+
+    let wrongDelta = 0;
+    if (c >= 5 && w === 0) wrongDelta = 2;      // 무오답 보너스 +2
+    else if (c >= 3 && w === 1) wrongDelta = 1; // 오답 1회 선방 +1
+    else if (w >= 4) wrongDelta = -1;           // 오답 4회 이상 -1
+
+    const studyCoin = Math.max(0, baseCoin + wrongDelta);
+
     return {
       baseCandy: c * perCandy + weakCandyBonus,
       baseTotalBp: baseBp + c * perBp + weakBpBonus,
+      studyCoin,
       pickCandyExtra: (diff === '상' ? 6 : (diff === '중' ? 4 : 2)) + (c >= 5 ? 2 : 0),
       pickBpExtra: (diff === '상' ? 12 : (diff === '중' ? 8 : 5)) + (weak ? 3 : 0),
       eggGain: (c >= 5 && diff === '상') ? 2 : 1,
@@ -9214,8 +9297,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
         <div style="background:#1b263b; border:1.5px solid #06d6a0; border-radius:6px; padding:9px;">
           <div style="font-weight:bold; color:#06d6a0;">🎉 120초 완주 성공!</div>
           <div style="margin-top:4px;">단원: <b>${timeAttackState.selectedUnit}</b> (${timeAttackState.selectedDiff})${timeAttackState.isWeakUnit ? ' · <b>⚠️ 취약단원 보너스 적용</b>' : ''}</div>
-          <div>정답 수: <b>${timeAttackState.correctCount}문제</b> / 시도 ${timeAttackState.solvedCount}문제</div>
-          <div style="margin-top:4px; color:#ffd166;">기본 지급 예정: 🍬 +${b.baseCandy}개, ⚡ BP +${b.baseTotalBp}</div>
+          <div>정답 <b>${timeAttackState.correctCount}문제</b> · 오답 <b>${timeAttackState.wrongCount}회</b> / 시도 ${timeAttackState.solvedCount}문제</div>
+          <div style="margin-top:4px; color:#ffd166;">기본 지급 예정: 🍬 +${b.baseCandy}개, ⚡ BP +${b.baseTotalBp}, 🪙 +${b.studyCoin}코인</div>
+          <div style="margin-top:2px; font-size:9px; color:#90e0ef;">※ 탐구 코인은 [🪙 탐구 상점] 강화·교환권 및 전당 점수에 반영됩니다.</div>
         </div>
         <div style="font-weight:bold; color:#90e0ef;">추가 보상 1가지를 선택하세요 (수령 시 오늘 도전 완료 처리)</div>
         <button type="button" onclick="claimTimeAttackReward('candy')" style="padding:8px; border-radius:6px; border:1.5px solid #ffd166; background:#243b55; color:#fff; text-align:left; cursor:pointer;">
@@ -9258,6 +9342,9 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
 
     currentUser.candy_count = (Number(currentUser.candy_count) || 0) + totalCandy;
     currentUser.inventory.bp = (Number(currentUser.inventory.bp) || 0) + totalBp;
+    const coinGranted = (typeof addStudyCoins === 'function')
+      ? addStudyCoins(b.studyCoin)
+      : ((currentUser.inventory.study_coins = (Number(currentUser.inventory.study_coins) || 0) + (Number(b.studyCoin) || 0)), Number(b.studyCoin) || 0);
     currentUser.inventory.last_timeattack_date = getTaKstDateStr();
 
     timeAttackState.rewardClaimed = true;
@@ -9265,7 +9352,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
 
     if (typeof updateHud === 'function') updateHud();
     if (typeof saveGameData === 'function') saveGameData();
-    showToast(`🎁 타임어택 보상 수령! (🍬 +${totalCandy}, ⚡ +${totalBp}, ${extraDesc})`);
+    showToast(`🎁 타임어택 보상 수령! (🍬 +${totalCandy}, ⚡ +${totalBp}, 🪙 +${coinGranted}코인, ${extraDesc})`);
     renderTimeAttackUI();
   }
 
@@ -9772,6 +9859,36 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     renderDexList();
   }
 
+  function getPokemonFriendship(monId) {
+    const key = String(Number(monId));
+    const mapObj = (currentUser && currentUser.inventory && currentUser.inventory.mon_friendship) || {};
+    if (mapObj[key] !== undefined) return Math.max(0, Math.min(MAX_FRIENDSHIP, Number(mapObj[key]) || 0));
+    if (Number(currentUser.partner_id) === Number(monId)) {
+      return Math.max(0, Math.min(MAX_FRIENDSHIP, Number(currentUser.inventory && currentUser.inventory.friendship) || 0));
+    }
+    return isBaseMonsterCaught(monId) ? 20 : 0;
+  }
+
+  function addPokemonFriendship(monId, delta) {
+    if (!monId) return 0;
+    if (!currentUser.inventory) currentUser.inventory = {};
+    if (!currentUser.inventory.mon_friendship) currentUser.inventory.mon_friendship = {};
+    const key = String(Number(monId));
+    const cur = getPokemonFriendship(monId);
+    const next = Math.max(0, Math.min(MAX_FRIENDSHIP, cur + (Number(delta) || 0)));
+    currentUser.inventory.mon_friendship[key] = next;
+    if (Number(currentUser.partner_id) === Number(monId)) {
+      currentUser.inventory.friendship = next;
+    }
+    return next;
+  }
+
+  function getFriendshipMeritLabel(val) {
+    if (val >= 700) return '❤️ 단짝(도주방어·격려·보너스)';
+    if (val >= 300) return '😊 친근(응원 힌트·동행 시너지)';
+    return '🌱 교감중(300↑ 친근·700↑ 단짝)';
+  }
+
   function renderDexList() {
     const list = document.getElementById('dex-list');
     list.innerHTML = '';
@@ -9983,6 +10100,17 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       return dexSortMode === 'id_asc' ? (idA - idB) : (idB - idA);
     });
 
+    const partnerTargetId = Number(currentUser.partner_id) || 0;
+    if (partnerTargetId > 0) {
+      filtered.sort((a, b) => {
+        const aIsPartner = (Number(a.id) === partnerTargetId || Math.floor(Number(a.id)) === Math.floor(partnerTargetId));
+        const bIsPartner = (Number(b.id) === partnerTargetId || Math.floor(Number(b.id)) === Math.floor(partnerTargetId));
+        if (aIsPartner && !bIsPartner) return -1;
+        if (!aIsPartner && bIsPartner) return 1;
+        return 0;
+      });
+    }
+
     if (filtered.length === 0) {
       list.innerHTML = `<div style="grid-column:span 2; text-align:center; color:#888; padding:30px 0; font-size:11px;">조건에 일치하는 포켓몬이 없습니다.</div>`;
       return;
@@ -10110,7 +10238,7 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
           const isMyPartner = (currentUser.partner_id == mon.id);
           const fInfo = (typeof getPartnerFriendshipInfo === 'function') ? getPartnerFriendshipInfo() : { val: 0 };
           const partnerHtml = isMyPartner
-            ? `<div class="partner-badge ${spanClass}">👑 대표 파트너 (❤️${fInfo.val}/255)</div>`
+            ? `<div class="partner-badge ${spanClass}">👑 대표 파트너 (❤️${fInfo.val}/${MAX_FRIENDSHIP})</div>`
             : `<button class="partner-btn ${spanClass}" onclick="setPartnerPokemon(${mon.id})">⭐ 파트너 지정</button>`;
 
           actionGridHtml = `
@@ -10124,8 +10252,8 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
         }
       }
 
-      const isPartnerCard = isCaught && (currentUser.partner_id == mon.id);
-      const partnerFriendVal = (typeof getPartnerFriendshipInfo === 'function') ? getPartnerFriendshipInfo().val : 0;
+      const monFriendVal = isCaught ? getPokemonFriendship(mon.id) : 0;
+      const monFriendMerit = isCaught ? getFriendshipMeritLabel(monFriendVal) : '';
 
       card.innerHTML = `
         <!-- [좌측] 54px 컴팩트 사진 박스 (불필요한 여백 최소화) -->
@@ -10152,14 +10280,15 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
             ${isCaught ? `${isShiny ? '✨' : ''}${displayMonName}${upgLv > 0 ? ` <span style="color:#e63946; font-size:9.5px;">+${upgLv}강</span>` : ''}` : '???'}
           </div>
 
-          <!-- 3줄: 수집 상태, 지형/타입, 친밀도(파트너) 및 동일 포켓몬 누적 수집 횟수 -->
+          <!-- 3줄: 수집 상태, 지형/타입, 전 포켓몬 친밀도 및 동일 포켓몬 누적 수집 횟수 -->
           <div style="display:flex; align-items:center; justify-content:space-between; gap:2px; font-size:8px; font-weight:bold; color:${isCaught ? '#2a9d8f' : '#777'}; line-height:1;">
             <span>${isCaught ? '✅' : '❓'} ${(mon.type || '').toUpperCase()}</span>
             <div style="display:inline-flex; align-items:center; gap:2px;">
-              ${isPartnerCard ? `<span style="background:#ffe5ec; color:#d90429; border:1px solid #ff758f; padding:0 3px; border-radius:3px;">❤️${partnerFriendVal}</span>` : ''}
+              ${isCaught ? `<span style="background:#ffe5ec; color:#d90429; border:1px solid #ff758f; padding:0 3px; border-radius:3px;">❤️${monFriendVal}</span>` : ''}
               ${isCaught ? `<span style="background:#e0fbfc; color:#1d3557; border:1px solid #98c1d9; padding:0 3px; border-radius:3px;">×${Math.max(1, (inv.catch_counts && Number(inv.catch_counts[numId])) || 1)}마리</span>` : ''}
             </div>
           </div>
+          ${isCaught ? `<div style="font-size:7.5px; color:#5c3c00; background:#fff9db; border:1px solid #ffd166; border-radius:3px; padding:1px 4px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${monFriendMerit}</div>` : ''}
 
           <!-- 4줄: 수평이 반듯하게 정렬된 2열 버튼 그리드 -->
           ${actionGridHtml}
@@ -10404,12 +10533,36 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
     openPokegear('purify');
   }
 
+  function attachMatchedMapsToHeatmapHtml(rawHtml) {
+    if (!rawHtml || typeof getMapsByUnitName !== 'function') return rawHtml || '';
+    const mapsList = (typeof getTaMapsList === 'function')
+      ? getTaMapsList()
+      : (Array.isArray(window.mapMeta) ? window.mapMeta : []);
+    const unitNames = Array.from(new Set(
+      mapsList.map(m => String((m && (m.unit || m['단원'])) || '').trim()).filter(Boolean)
+    ));
+
+    let out = String(rawHtml);
+    unitNames.forEach(uName => {
+      const matchedMaps = getMapsByUnitName(uName);
+      if (!matchedMaps.length) return;
+      const escaped = uName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const mapBadge = ` <span style="font-size:8.5px; color:#90e0ef; font-weight:normal;">🗺️ ${matchedMaps.join(', ')}</span>`;
+      const pattern = new RegExp(`(>\\s*)${escaped}(\\s*<)`, 'g');
+      out = out.replace(pattern, (m, pre, post) => {
+        if (m.includes('🗺️')) return m;
+        return `${pre}${uName}${mapBadge}${post}`;
+      });
+    });
+    return out;
+  }
+
   function renderPokegearPurify() {
     const box = document.getElementById('pg-purify-container');
     if (!box) return;
     if (pgPurifyTimer) { clearTimeout(pgPurifyTimer); pgPurifyTimer = null; }
 
-    const heatmapHtml = buildStudentHeatmapAndAnalysisHtml();
+    const heatmapHtml = attachMatchedMapsToHeatmapHtml(buildStudentHeatmapAndAnalysisHtml());
     const shadows = (currentUser.inventory && currentUser.inventory.shadows) ? currentUser.inventory.shadows : {};
     const shadowIds = Object.keys(shadows).map(Number);
 
@@ -10575,7 +10728,7 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
       renderDexList();
       saveGameData();
       renderPokegearPurify();
-      showToast("✨ 쌍둥이 검증까지 정화 성공! ★★★ 승급 · 20% 할인 · 🪙탐구 코인 +1개!");
+      showToast("✨ 쌍둥이 검증까지 정화 성공! ★★★ 승급 · 20% 할인 · 🪙탐구 코인 +1개 ([🪙 탐구 상점]·전당 반영)");
 
     } else {
       isPgPurifyLocked = true;
@@ -10776,7 +10929,7 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
   // =======================================================
   // [7] 시트 연동 및 시스템 HUD
   // =======================================================
-const CLIENT_VERSION = "2026.12.04.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 동일하게 맞추세요
+const CLIENT_VERSION = "2026.12.07.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 동일하게 맞추세요
   let lastPageLoadedAt = Date.now();
 
   // 캐시를 무시하고 URL에 ?v=타임스탬프를 붙여 강제 새로고침
@@ -12067,12 +12220,17 @@ function openBadgeStatusModal() {
     if (bBtn) bBtn.classList.toggle('active', tab === 'bp');
     if (sBtn) sBtn.classList.toggle('active', tab === 'study');
 
+    const tabBarEl = document.querySelector('#shop-modal .shop-tab-bar') || document.getElementById('shop-tab-candy')?.parentElement;
     const anchorEl = document.getElementById('shop-list');
     let descEl = document.getElementById('shop-tab-desc');
-    if (!descEl && anchorEl && anchorEl.parentNode) {
+    if (!descEl) {
       descEl = document.createElement('div');
       descEl.id = 'shop-tab-desc';
-      descEl.style.cssText = 'font-size:10px; line-height:1.4; padding:5px 8px; margin-bottom:6px; border-radius:5px; background:#111827; border:1px solid #334155; color:#e2e8f0;';
+      descEl.style.cssText = 'display:block; font-size:10px; line-height:1.4; padding:5px 8px; margin:4px 0 6px; border-radius:5px; background:#111827; border:1px solid #4cc9f0; color:#e2e8f0; word-break:keep-all;';
+    }
+    if (tabBarEl && tabBarEl.parentNode) {
+      tabBarEl.insertAdjacentElement('afterend', descEl);
+    } else if (anchorEl && anchorEl.parentNode) {
       anchorEl.parentNode.insertBefore(descEl, anchorEl);
     }
     if (descEl) {
@@ -12102,11 +12260,47 @@ function openBadgeStatusModal() {
     return Number(basePrice) || 10;
   }
 
+  function syncShopTabHeader(tabName) {
+    const activeTab = tabName || currentShopTab || 'candy';
+    const tabMap = {
+      candy: 'shop-tab-candy',
+      bp: 'shop-tab-bp',
+      study: 'shop-tab-study'
+    };
+    Object.values(tabMap).forEach(btnId => {
+      const btn = document.getElementById(btnId);
+      if (btn) btn.classList.toggle('active', btnId === tabMap[activeTab]);
+    });
+
+    const tabBarEl = document.querySelector('#shop-modal .shop-tab-bar') || document.getElementById('shop-tab-candy')?.parentElement;
+    const anchorEl = document.getElementById('shop-items-container');
+    let descEl = document.getElementById('shop-tab-desc');
+    if (!descEl) {
+      descEl = document.createElement('div');
+      descEl.id = 'shop-tab-desc';
+      descEl.style.cssText = 'display:block; font-size:10px; line-height:1.4; padding:5px 8px; margin:4px 0 6px; border-radius:5px; background:#111827; border:1px solid #4cc9f0; color:#e2e8f0; word-break:keep-all;';
+    }
+    if (tabBarEl && tabBarEl.parentNode) {
+      tabBarEl.insertAdjacentElement('afterend', descEl);
+    } else if (anchorEl && anchorEl.parentNode) {
+      anchorEl.parentNode.insertBefore(descEl, anchorEl);
+    }
+
+    const descMap = {
+      candy: '<b style="color:#ffccd5;">🍬 사탕 상점:</b> 포획·미션으로 모은 사탕으로 스프레이·꿀·향로·마스터볼·알 등을 구매합니다.',
+      bp: '<b style="color:#90e0ef;">🏅 BP(배틀 포인트) 명예상점:</b> 배틀타워 연승으로 얻는 명예 포인트(BP)로 스킨·오라·3성 특훈권을 교환합니다.',
+      study: '<b style="color:#ffe66d;">🪙 탐구 상점:</b> 일일 10제·정화·약점 특훈으로 모은 탐구 코인으로 강화권·교환권·알·포션 등을 교환합니다.'
+    };
+    descEl.innerHTML = descMap[activeTab] || descMap.candy;
+  }
+
   // 상점 열기 (🍬 사탕 상점 / 🏅 BP 명예상점 / 🪙 탐구 코인 상점)
   function openShopModal() {
     const modal = document.getElementById('shop-modal');
     const container = document.getElementById('shop-items-container');
     const inv = currentUser.inventory || {};
+    currentShopTab = currentShopTab || 'candy';
+    syncShopTabHeader(currentShopTab);
     document.getElementById('shop-my-candy').innerText = currentUser.candy_count;
     const bpEl = document.getElementById('shop-my-bp');
     if (bpEl) bpEl.innerText = Number(inv.bp) || 0;
