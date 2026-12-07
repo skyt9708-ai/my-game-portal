@@ -10424,9 +10424,13 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
 
     const rowsHtml = units.map(uName => {
       const safeU = uName.replace(/'/g, "\\'");
+      const matchedMaps = (typeof getMapsByUnitName === 'function') ? getMapsByUnitName(uName) : [];
+      const mapLabelHtml = matchedMaps.length > 0
+        ? `<div style="font-size:8px; color:#90e0ef; font-weight:normal; margin-top:2px; line-height:1.25;">🗺️ ${matchedMaps.join(', ')}</div>`
+        : '';
       return `
         <tr>
-          <td onclick="setHeatmapFilter('${safeU}', 0)" style="padding:4px 5px; font-size:9.5px; color:#fff; font-weight:bold; text-align:left; border-bottom:1px solid #2b3044; cursor:pointer;">📘 ${uName}</td>
+          <td onclick="setHeatmapFilter('${safeU}', 0)" style="padding:4px 5px; font-size:9.5px; color:#fff; font-weight:bold; text-align:left; border-bottom:1px solid #2b3044; cursor:pointer;"><div>📘 ${uName}</div>${mapLabelHtml}</td>
           ${[1, 2, 3].map(p => {
             const [att, wrg] = matrix[uName][p];
             const isSelected = (heatmapFilterZone === uName && heatmapFilterPhase === p);
@@ -10562,7 +10566,7 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
     if (!box) return;
     if (pgPurifyTimer) { clearTimeout(pgPurifyTimer); pgPurifyTimer = null; }
 
-    const heatmapHtml = attachMatchedMapsToHeatmapHtml(buildStudentHeatmapAndAnalysisHtml());
+    const heatmapHtml = buildStudentHeatmapAndAnalysisHtml();
     const shadows = (currentUser.inventory && currentUser.inventory.shadows) ? currentUser.inventory.shadows : {};
     const shadowIds = Object.keys(shadows).map(Number);
 
@@ -10581,6 +10585,21 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
  </div>
  </div>
  `;
+if (typeof getMapsByUnitName === 'function') {
+        box.querySelectorAll('td, th, div, span, button').forEach(el => {
+          if (el.children.length > 0 || el.dataset.mapAttached === '1') return;
+          const txt = (el.textContent || '').trim();
+          if (!txt || txt.includes('🗺️')) return;
+          const matchedMaps = getMapsByUnitName(txt);
+          if (matchedMaps && matchedMaps.length > 0) {
+            el.dataset.mapAttached = '1';
+            const badge = document.createElement('span');
+            badge.style.cssText = 'display:block; font-size:8.5px; color:#90e0ef; font-weight:normal; margin-top:2px;';
+            badge.textContent = `🗺️ ${matchedMaps.join(', ')}`;
+            el.appendChild(badge);
+          }
+        });
+      }
       return;
     }
 
@@ -10638,6 +10657,21 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
           </div>
         </div>
       `;
+      if (typeof getMapsByUnitName === 'function') {
+        box.querySelectorAll('td, th, div, span, button').forEach(el => {
+          if (el.children.length > 0 || el.dataset.mapAttached === '1') return;
+          const txt = (el.textContent || '').trim();
+          if (!txt || txt.includes('🗺️')) return;
+          const matchedMaps = getMapsByUnitName(txt);
+          if (matchedMaps && matchedMaps.length > 0) {
+            el.dataset.mapAttached = '1';
+            const badge = document.createElement('span');
+            badge.style.cssText = 'display:block; font-size:8.5px; color:#90e0ef; font-weight:normal; margin-top:2px;';
+            badge.textContent = `🗺️ ${matchedMaps.join(', ')}`;
+            el.appendChild(badge);
+          }
+        });
+      }
       return;
     }
 
@@ -10666,6 +10700,22 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
         <div id="pg-purify-opts" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
     `;
+
+    if (typeof getMapsByUnitName === 'function') {
+      box.querySelectorAll('td, th, div, span, button').forEach(el => {
+        if (el.children.length > 0 || el.dataset.mapAttached === '1') return;
+        const txt = (el.textContent || '').trim();
+        if (!txt || txt.includes('🗺️')) return;
+        const matchedMaps = getMapsByUnitName(txt);
+        if (matchedMaps && matchedMaps.length > 0) {
+          el.dataset.mapAttached = '1';
+          const badge = document.createElement('span');
+          badge.style.cssText = 'display:block; font-size:8.5px; color:#90e0ef; font-weight:normal; margin-top:2px;';
+          badge.textContent = `🗺️ ${matchedMaps.join(', ')}`;
+          el.appendChild(badge);
+        }
+      });
+    }
 
     renderPokegearPurifyOptions(true);
     pgPurifyTimer = setTimeout(() => {
