@@ -1646,6 +1646,7 @@
       <div class="hud-action-group">
         <span class="hud-btn" style="border-color:#a8dadc; color:#a8dadc; cursor:pointer;" onclick="toggleBagModal(false)">🎒 가방</span>
         <span id="hud-quest-quick-btn" class="hud-btn" style="border-color:#06d6a0; color:#80ed99; font-weight:bold; cursor:pointer; background:#102926; box-shadow:0 0 5px rgba(6,214,160,0.28);" onclick="openPokegear('quest')">📋 미션</span>
+        <span class="hud-btn" style="border-color:#fbbf24; color:#fbbf24; font-weight:bold; cursor:pointer;" onclick="openAttendanceCalendarModal()">📅 출석달력</span>
         <span id="hud-pokegear-btn" class="hud-btn" style="border-color:#ffd166; color:#ffd166; font-weight:bold; cursor:pointer; background:#29220d; box-shadow:0 0 6px rgba(255,209,102,0.32);" onclick="togglePokegear('dex')">📱 포켓기어<span id="quest-alert-dot" class="quest-notify-dot" style="display:none;"></span></span>
         <span class="hud-btn" style="border-color:#9d4edd; color:#e0aaff; cursor:pointer;" onclick="toggleControllerPad()">🕹️ 패드</span>
       </div>
@@ -3531,6 +3532,143 @@ function updateMovement(dt) {
       showToast(`📅 오늘 출석 완료! (${inv.streak_days}일 연속 출석 중)`);
     }
     return true;
+  }
+
+  function formatKstDateFromObj(dObj) {
+    const y = dObj.getFullYear();
+    const m = String(dObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function formatKoreanShortDate(dateStr) {
+    if (!dateStr) return '-';
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    const wNames = ['일', '월', '화', '수', '목', '금', '토'];
+    return `${m}월 ${d}일(${wNames[dt.getDay()]})`;
+  }
+
+  function openAttendanceCalendarModal() {
+    if (typeof recordKstAttendance === 'function') {
+      recordKstAttendance(true);
+    }
+    const inv = (currentUser && currentUser.inventory) || {};
+    const kstNow = (typeof getKSTNow === 'function') ? getKSTNow() : new Date();
+    const todayStr = formatKstDateFromObj(kstNow);
+    const attSet = new Set(Array.isArray(inv.attendance) ? inv.attendance : []);
+    const coinSet = new Set(Array.isArray(inv.daily_coin_claimed_dates) ? inv.daily_coin_claimed_dates : []);
+
+    const isTodayAtt = attSet.has(todayStr);
+    const isTodayCoin = coinSet.has(todayStr);
+    const rawStreak = Number(inv.streak_days) || (isTodayAtt ? 1 : 0);
+    const effectiveStreak = Math.min(7, Math.max(0, rawStreak));
+    const sevenDayClaimed = Boolean(inv.seven_day_coin_claimed);
+    const overallPct = (typeof getOverallAccuracyRatio === 'function')
+      ? Math.round(getOverallAccuracyRatio() * 100)
+      : 0;
+
+    const completedCount = isTodayCoin ? effectiveStreak : Math.max(0, effectiveStreak - 1);
+    const remainDays = sevenDayClaimed ? 0 : Math.max(0, 7 - completedCount);
+    const targetOffsetDays = sevenDayClaimed ? 0 : (isTodayCoin ? remainDays : Math.max(0, remainDays - 1));
+    const targetDateObj = new Date(kstNow.getFullYear(), kstNow.getMonth(), kstNow.getDate() + targetOffsetDays);
+    const targetDateStr = formatKstDateFromObj(targetDateObj);
+
+    const summaryEl = document.getElementById('att-cal-summary');
+    if (summaryEl) {
+      let goalHtml = '';
+      if (sevenDayClaimed) {
+        goalHtml = `<div style="color:#34d399; font-weight:700;">🎉 7일 연속 완주 보너스 코인(+10개) 수령 완료!</div>`;
+      } else if (remainDays === 0) {
+        goalHtml = `<div style="color:#fbbf24; font-weight:700;">🔥 7일 연속 출석 달성! 누적 정답률 60% 이상(현재 ${overallPct}%) 상태에서 일일 10제 완료 시 +10코인 즉시 지급!</div>`;
+      } else {
+        goalHtml = `<div style="color:#fbbf24; font-weight:700;">🎯 보상 목표일: <span style="text-decoration:underline;">${formatKoreanShortDate(targetDateStr)}</span>까지 앞으로 <b>${remainDays}일</b> 연속 출석 + 매일 푼 10문제의 정답률 60% 이상 달성 시 <b>보너스 코인 +10개</b> 지급!</div>`;
+      }
+
+      summaryEl.innerHTML = `
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+          <span>📌 현재 연속 출석: <b style="color:#38bdf8;">${rawStreak}일째</b></span>
+          <span>🪙 보유 탐구 코인: <b style="color:#fbbf24;">${Number(inv.study_coins) || 0}개</b></span>
+        </div>
+        <div style="font-size:11.5px; color:#cbd5e1; margin-bottom:4px;">
+          오늘(${formatKoreanShortDate(todayStr)}): ${isTodayAtt ? '✅ 출석완료' : '⬜ 미출석'} · 일일 코인: ${isTodayCoin ? '🪙 달성완료' : `진행중(${Number(inv.daily_solves) || 0}/10문제)`} · 누적 정답률: <b>${overallPct}%</b>
+        </div>
+        ${goalHtml}
+      `;
+    }
+
+    const monthLabelEl = document.getElementById('att-cal-month-label');
+    if (monthLabelEl) {
+      monthLabelEl.innerText = `${kstNow.getFullYear()}년 ${kstNow.getMonth() + 1}월 출석 현황`;
+    }
+
+    const gridEl = document.getElementById('att-cal-grid');
+    if (gridEl) {
+      const dayHeaders = ['일', '월', '화', '수', '목', '금', '토'];
+      let html = dayHeaders.map((w, idx) => {
+        const colColor = idx === 0 ? '#f87171' : (idx === 6 ? '#60a5fa' : '#94a3b8');
+        return `<div style="font-size:11px; font-weight:700; color:${colColor}; padding:3px 0;">${w}</div>`;
+      }).join('');
+
+      const startOfWeek = new Date(kstNow.getFullYear(), kstNow.getMonth(), kstNow.getDate() - kstNow.getDay());
+      for (let i = 0; i < 21; i++) {
+        const cellDate = new Date(startOfWeek.getFullYear(), startOfWeek.getMonth(), startOfWeek.getDate() + i);
+        const cellStr = formatKstDateFromObj(cellDate);
+        const isToday = cellStr === todayStr;
+        const isAtt = attSet.has(cellStr);
+        const isCoin = coinSet.has(cellStr);
+        const isGoal = !sevenDayClaimed && remainDays > 0 && cellStr === targetDateStr;
+        const isFutureGoalWindow = !sevenDayClaimed && remainDays > 0 && cellDate > kstNow && cellDate <= targetDateObj;
+
+        let bg = '#1e293b';
+        let border = '1px solid #334155';
+        let badge = '<span style="font-size:10px; color:#475569;">-</span>';
+
+        if (isCoin) {
+          bg = 'rgba(251, 191, 36, 0.18)';
+          border = '1px solid #fbbf24';
+          badge = '<span style="font-size:11px;">✅🪙</span>';
+        } else if (isAtt) {
+          bg = 'rgba(52, 211, 153, 0.16)';
+          border = '1px solid #34d399';
+          badge = '<span style="font-size:11px;">✅</span>';
+        } else if (isGoal) {
+          bg = 'rgba(244, 63, 94, 0.22)';
+          border = '1.5px dashed #fb7185';
+          badge = '<span style="font-size:10px; color:#fda4af; font-weight:700;">🎁목표</span>';
+        } else if (isFutureGoalWindow) {
+          bg = 'rgba(56, 189, 248, 0.08)';
+          border = '1px dashed #38bdf8';
+          badge = '<span style="font-size:10px; color:#7dd3fc;">예정</span>';
+        }
+
+        if (isToday) {
+          border = '2px solid #fbbf24';
+        }
+
+        const dayText = (cellDate.getDate() === 1 || i === 0)
+          ? `${cellDate.getMonth() + 1}/${cellDate.getDate()}`
+          : `${cellDate.getDate()}`;
+
+        html += `
+          <div style="background:${bg}; border:${border}; border-radius:8px; padding:5px 2px; min-height:48px; display:flex; flex-direction:column; justify-content:space-between; align-items:center;">
+            <div style="font-size:10.5px; font-weight:${isToday ? '800' : '600'}; color:${isToday ? '#fbbf24' : '#e2e8f0'};">
+              ${dayText}${isToday ? '·오늘' : ''}
+            </div>
+            <div>${badge}</div>
+          </div>
+        `;
+      }
+      gridEl.innerHTML = html;
+    }
+
+    const modal = document.getElementById('attendance-calendar-modal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function closeAttendanceCalendarModal() {
+    const modal = document.getElementById('attendance-calendar-modal');
+    if (modal) modal.style.display = 'none';
   }
 
   function addStudyCoins(amount) {
@@ -11571,7 +11709,7 @@ const CLIENT_VERSION = "2026.12.07.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
     // 브라우저 로컬 스토리지에 가방 아이템 이중 안전 저장
     localStorage.setItem(`pkm_inv_${currentUser.student_id}`, JSON.stringify(inv));
 
-    const monRecPayload = {
+  const monRecPayload = {
  stars: inv.stars || {},
  upgrades: inv.upgrades || {},
  catch_counts: inv.catch_counts || {},
@@ -14262,5 +14400,23 @@ function toggleScratchpad(force) {
   window.addEventListener('resize', syncModalPadPadding);
   window.addEventListener('DOMContentLoaded', () => setTimeout(syncModalPadPadding, 80));
 </script>
+<!-- 📅 일일 출석 체크 & 7일 보상 목표 달력 모달 -->
+<div id="attendance-calendar-modal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.86); z-index:9999; justify-content:center; align-items:center; padding:14px;">
+  <div style="background:#0f172a; border:2px solid #fbbf24; border-radius:14px; width:100%; max-width:440px; max-height:90vh; overflow-y:auto; padding:16px; color:#f8fafc; box-shadow:0 12px 32px rgba(0,0,0,0.65);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0; font-size:16px; color:#fbbf24;">📅 일일 출석 달력 </h3>
+      <button type="button" onclick="closeAttendanceCalendarModal()" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-weight:700; cursor:pointer;">닫기(X)</button>
+    </div>
+
+    <div id="att-cal-summary" style="background:#1e293b; border:1px solid #334155; border-radius:10px; padding:10px 12px; font-size:12px; line-height:1.55; margin-bottom:10px;"></div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <span id="att-cal-month-label" style="font-size:13.5px; font-weight:800; color:#38bdf8;"></span>
+      <span style="font-size:10.5px; color:#94a3b8;">✅출석 · 🪙10제달성 · 🎁7일목표일</span>
+    </div>
+
+    <div id="att-cal-grid" style="display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; text-align:center;"></div>
+  </div>
+</div>
 </body>
 </html>
