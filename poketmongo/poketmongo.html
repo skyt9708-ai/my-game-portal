@@ -4673,7 +4673,7 @@ function updateMovement(dt) {
 
  function isGiantMonsterId(monId) {
  const n = normalizeSpecialMonId(monId);
- return Number.isFinite(n) && n >= GIANT_ID_OFFSET && n < SPECIAL_100K_OFFSET;
+ return Number.isFinite(n) && n >= GIANT_ID_OFFSET;
  }
 
  function toGiantMonsterId(baseId) {
@@ -4684,24 +4684,32 @@ function updateMovement(dt) {
 
  function toBaseMonsterId(monId) {
  const n = Math.floor(normalizeSpecialMonId(monId)) || 0;
+ if (n >= SPECIAL_100K_OFFSET) return n;
  return isGiantMonsterId(n) ? (n - GIANT_ID_OFFSET) : n;
  }
 
- // 🌟 거대 포켓몬(10000~89999) 변색 정보 조회 헬퍼
+ // 🌟 거대 포켓몬(10000+ 및 100000+ 특수 개체) 변색 정보 조회 헬퍼
 function getGiantShinyVariant(monId) {
  const numId = Number(monId);
  if (!isGiantMonsterId(numId)) return null;
  const gId = Math.floor(numId);
  const dec = Math.round((numId - gId) * 10);
- const savedCode = (currentUser.inventory && currentUser.inventory.giant_shinies && Number(currentUser.inventory.giant_shinies[gId])) || 0;
+ const gShineMap = (currentUser && currentUser.inventory && typeof currentUser.inventory.giant_shinies === 'object' && currentUser.inventory.giant_shinies) || {};
+ const savedCode = Number(gShineMap[gId] ?? gShineMap[String(gId)]) || 0;
  const code = dec > 0 ? dec : savedCode;
  if (!code) return null;
  return SHINY_CONFIG.variants.find(v => v.code === code) || SHINY_CONFIG.variants[0];
 }
 
- // 도감 번호 포맷터 (7 -> "No.007", 10143 -> "No.G-143", 100197 -> "No.100197")
+ // 도감 번호 포맷터 (7 -> "No.007", 10143 -> "No.G-143", 100034 -> "No.100034.5")
  function formatDexNo(monId) {
  const numId = normalizeSpecialMonId(monId);
+ if (numId >= SPECIAL_100K_OFFSET) {
+ const baseId = Math.floor(numId);
+ const gVar = getGiantShinyVariant(numId);
+ const dec = gVar ? gVar.code : Math.round((numId - baseId) * 10);
+ return dec > 0 ? `No.${baseId}.${dec}` : `No.${baseId}`;
+ }
  if (isGiantMonsterId(numId)) {
  const gBase = toBaseMonsterId(numId);
  const gVar = getGiantShinyVariant(numId);
@@ -4711,7 +4719,7 @@ function getGiantShinyVariant(monId) {
  }
  const baseId = Math.floor(numId);
  const dec = Math.round((numId - baseId) * 10);
- const baseStr = numId >= SPECIAL_100K_OFFSET ? String(baseId) : String(baseId).padStart(3, '0');
+ const baseStr = String(baseId).padStart(3, '0');
  return dec > 0 ? `No.${baseStr}.${dec}` : `No.${baseStr}`;
  }
 
@@ -4741,13 +4749,16 @@ function getGiantShinyVariant(monId) {
 
   const MAX_FRIENDSHIP = 1000;
 
-  // 🌟 [개편] 파트너 친밀도(0~1000) 단계 반환 헬퍼
-  function getPartnerFriendshipInfo() {
-    const val = Math.min(MAX_FRIENDSHIP, (currentUser.inventory && Number(currentUser.inventory.friendship)) || 0);
-    if (val >= 700) return { val, tier: 2, badge: '❤️ 단짝 파트너' };
-    if (val >= 300) return { val, tier: 1, badge: '😊 친근함' };
-    return { val, tier: 0, badge: '🌱 어색함' };
-  }
+  // 🌟 [개편] 대표 파트너 친밀도(0~1000) 단계 반환 헬퍼
+function getPartnerFriendshipInfo() {
+  const pId = Number(currentUser && currentUser.partner_id) || 0;
+  const val = pId > 0
+    ? getPokemonFriendship(pId)
+    : Math.max(0, Math.min(MAX_FRIENDSHIP, (currentUser.inventory && Number(currentUser.inventory.friendship)) || 0));
+  if (val >= 700) return { val, tier: 2, badge: '❤️ 단짝 파트너' };
+  if (val >= 300) return { val, tier: 1, badge: '😊 친근함' };
+  return { val, tier: 0, badge: '🌱 어색함' };
+}
 
   // 🌟 [개편] 8대 바이옴 원작 고증 & 균형 상성 테이블
   const TYPE_ADVANTAGE_MAP = {
@@ -9860,13 +9871,14 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
   }
 
   function getPokemonFriendship(monId) {
-    const key = String(Number(monId));
-    const mapObj = (currentUser && currentUser.inventory && currentUser.inventory.mon_friendship) || {};
-    if (mapObj[key] !== undefined) return Math.max(0, Math.min(MAX_FRIENDSHIP, Number(mapObj[key]) || 0));
-    if (Number(currentUser.partner_id) === Number(monId)) {
-      return Math.max(0, Math.min(MAX_FRIENDSHIP, Number(currentUser.inventory && currentUser.inventory.friendship) || 0));
+    const numId = Number(monId);
+    const key = String(numId);
+    const inv = (currentUser && currentUser.inventory) || {};
+    const mapObj = inv.mon_friendship || {};
+    if (Object.prototype.hasOwnProperty.call(mapObj, key)) {
+      return Math.max(0, Math.min(MAX_FRIENDSHIP, Number(mapObj[key]) || 0));
     }
-    return isBaseMonsterCaught(monId) ? 20 : 0;
+    return isBaseMonsterCaught(numId) ? 20 : 0;
   }
 
   function addPokemonFriendship(monId, delta) {
@@ -9935,40 +9947,69 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       const bId = toBaseMonsterId(cid);
       const giantIntId = Math.floor(cid);
       const decCode = Math.round((cid - giantIntId) * 10);
-      const savedCode = (dexInv.giant_shinies && Number(dexInv.giant_shinies[giantIntId])) || 0;
+      const gShineMap = (dexInv && typeof dexInv.giant_shinies === 'object' && dexInv.giant_shinies) || {};
+      const savedCode = Number(gShineMap[giantIntId] ?? gShineMap[String(giantIntId)]) || 0;
       const shineList = Array.isArray(dexInv.shinies) ? dexInv.shinies.map(Number) : [];
-      const hasShineFlag = shineList.includes(cid) || shineList.includes(giantIntId);
-          const effectiveCode = decCode > 0 ? decCode : (savedCode || (hasShineFlag ? 1 : 0));
-          const gVar = effectiveCode > 0
-            ? (SHINY_CONFIG.variants.find(v => v.code === effectiveCode) || SHINY_CONFIG.variants[0])
-            : null;
+      const hasShineFlag = shineList.includes(cid) || shineList.includes(giantIntId) || savedCode > 0;
+      const effectiveCode = decCode > 0 ? decCode : (savedCode || (hasShineFlag ? 1 : 0));
+      const gVar = effectiveCode > 0
+        ? (SHINY_CONFIG.variants.find(v => v.code === effectiveCode) || SHINY_CONFIG.variants[0])
+        : null;
 
-          const baseMon = monsterPool.find(m => Number(m.id) === bId);
-          const matchedNpc = (npcPool || []).find(npc => {
-            if (String(npc.type || '').toLowerCase().trim() !== 'raid') return false;
-            const parsed = parseInt(String(npc.reward_val || '').split(':')[0].replace(/[^0-9]/g, ''), 10);
-            return !isNaN(parsed) && parsed === bId;
-          });
-          const rawBaseName = (baseMon && baseMon.name)
-            || (matchedNpc && String(matchedNpc.name || '').replace(/^거대\s*/, '').trim())
-            || `포켓몬 No.${bId}`;
-          const gName = `${gVar ? gVar.prefix + ' ' : ''}거대 ${rawBaseName}`;
+      const baseMon = monsterPool.find(m => Number(m.id) === bId);
+      const matchedNpc = (npcPool || []).find(npc => {
+        if (String(npc.type || '').toLowerCase().trim() !== 'raid') return false;
+        const parsed = parseInt(String(npc.reward_val || '').split(':')[0].replace(/[^0-9]/g, ''), 10);
+        return !isNaN(parsed) && parsed === bId;
+      });
+      const existingEntry = combinedDexPool.find(m => Number(m.id) === cid);
+      const rawSourceName = (existingEntry && existingEntry.name)
+        || (baseMon && baseMon.name)
+        || (matchedNpc && matchedNpc.name)
+        || `포켓몬 No.${bId}`;
 
-          if (!combinedDexPool.some(m => Number(m.id) === cid)) {
-            combinedDexPool.push({
-              id: cid,
-              baseId: bId,
-              name: gName,
-              type: (baseMon && baseMon.type) || (matchedNpc && matchedNpc.zone) || 'grass',
-              tier: 'giant',
-              sprite: (matchedNpc && matchedNpc.sprite)
-                || (baseMon && baseMon.sprite)
-                || `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${bId}.png`,
-              shinyClass: gVar ? gVar.cssClass : ''
-            });
-          }
-          return;
+      const combinedRawText = [
+        existingEntry && existingEntry.name,
+        baseMon && baseMon.name,
+        matchedNpc && matchedNpc.name
+      ].filter(Boolean).join(' ');
+
+      const hasGigantamaxWord = /초거다이|거다이/.test(combinedRawText);
+      const isSpecial100k = Number(bId) >= SPECIAL_100K_OFFSET;
+
+      const prefixPattern = /^(?:✨\s*)?(?:금색|알비노|에메랄드|루비|다크|초거다이|거다이|거대)\s*/;
+      let cleanBaseName = String(rawSourceName).trim();
+      while (prefixPattern.test(cleanBaseName)) {
+        cleanBaseName = cleanBaseName.replace(prefixPattern, '').trim();
+      }
+      cleanBaseName = cleanBaseName.replace(/^(?:초거다이|거다이|거대)\s*/g, '').trim();
+      if (!cleanBaseName) cleanBaseName = `포켓몬 No.${bId}`;
+
+      const giantWord = (hasGigantamaxWord && isSpecial100k) ? '초거다이 ' : '거대 ';
+      const gName = `${gVar ? gVar.prefix + ' ' : ''}${giantWord}${cleanBaseName}`;
+      if (existingEntry) {
+        existingEntry.baseId = bId;
+        existingEntry.name = gName;
+        if (gVar) {
+          existingEntry.shinyClass = gVar.cssClass;
+          existingEntry.shinyCode = effectiveCode;
         }
+      } else {
+        combinedDexPool.push({
+          id: cid,
+          baseId: bId,
+          name: gName,
+          type: (baseMon && baseMon.type) || (matchedNpc && matchedNpc.zone) || 'grass',
+          tier: 'giant',
+          sprite: (matchedNpc && matchedNpc.sprite)
+            || (baseMon && baseMon.sprite)
+            || `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${bId}.png`,
+          shinyClass: gVar ? gVar.cssClass : '',
+          shinyCode: effectiveCode || 0
+        });
+      }
+      return;
+    }
       const variant = getShinyVariantById(cid);
       if (variant) {
         const baseId = Math.floor(cid);
@@ -10953,29 +10994,42 @@ if (typeof getMapsByUnitName === 'function') {
     showToast(`축하합니다! 포켓몬이 [${evolvedName}]으로 진화했습니다! ✨`);
   }
 
-// 🌟 [추가] 대표 파트너 포켓몬 지정 함수
+// 🌟 [추가] 대표 파트너 포켓몬 지정 함수 (개체별 고유 친밀도 유지)
   function setPartnerPokemon(monId) {
     const numPartner = Number(monId);
     currentUser.partner_id = numPartner;
     if (!currentUser.inventory) currentUser.inventory = {};
     currentUser.inventory.partner_id = numPartner;
+    if (!currentUser.inventory.mon_friendship) currentUser.inventory.mon_friendship = {};
+
+    const maxFriend = (typeof MAX_FRIENDSHIP !== 'undefined') ? MAX_FRIENDSHIP : 1000;
+    const key = String(numPartner);
+    const hasSavedOwn = Object.prototype.hasOwnProperty.call(currentUser.inventory.mon_friendship, key);
+    const ownFriend = hasSavedOwn
+      ? Math.max(0, Math.min(maxFriend, Number(currentUser.inventory.mon_friendship[key]) || 0))
+      : 20;
+
+    currentUser.inventory.mon_friendship[key] = ownFriend;
+    currentUser.inventory.friendship = ownFriend;
     localStorage.setItem(`pkm_partner_${currentUser.student_id}`, String(numPartner));
-    
-    const partnerMon = monsterPool.find(m => m.id == monId);
+
+    const partnerMon = monsterPool.find(m => Number(m.id) === Math.floor(numPartner));
     const pName = partnerMon ? partnerMon.name : "포켓몬";
-    
+
     playRetroSound('fanfare');
-    showToast(`👑 [${pName}]이(가) 나의 대표 파트너 포켓몬으로 지정되었습니다!`);
-    
+    showToast(`👑 [${pName}]이(가) 나의 대표 파트너 포켓몬으로 지정되었습니다! (❤️${ownFriend}/${maxFriend})`);
+
     cachedLeaderboardData = null; // 🌟 파트너 변경 즉시 전당 랭킹 캐시 무효화
+    if (typeof updateHud === 'function') updateHud();
     renderDexList();
     saveGameData();
 
     // 🌟 [튜토리얼] 파트너 지정 완료 시 -> Step 6(진화 목표 설명 및 도감 닫기 유도)
-    if (tutorialStep === 5 || tutorialStep === 51) {
+    if (typeof tutorialStep !== 'undefined' && (tutorialStep === 5 || tutorialStep === 51) && typeof setTutorialStep === 'function') {
       setTutorialStep(6);
     }
   }
+
   // =======================================================
   // [7] 시트 연동 및 시스템 HUD
   // =======================================================
@@ -11286,6 +11340,7 @@ const CLIENT_VERSION = "2026.12.07.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
             if (!currentUser.inventory.partner_solves || typeof currentUser.inventory.partner_solves !== 'object') {
               currentUser.inventory.partner_solves = {};
             }
+            localStorage.setItem(`pkm_inv_${currentUser.student_id}`, JSON.stringify(currentUser.inventory));
 
             const savedPartner = userData.user.partner_id
               || currentUser.inventory.partner_id
@@ -11438,9 +11493,9 @@ const CLIENT_VERSION = "2026.12.07.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
  if (Array.isArray(res.captured_ids)) {
  let addedNew = false;
  let monChanged = false;
- res.captured_ids.forEach(cid => {
- const numId = Number(cid);
- if (Number.isFinite(numId) && numId > 0 && !currentUser.captured_ids.some(x => Number(x) === numId)) {
+ const serverIds = res.captured_ids.map(Number).filter(n => Number.isFinite(n) && n > 0);
+ serverIds.forEach(numId => {
+ if (!currentUser.captured_ids.some(x => Number(x) === numId)) {
  currentUser.captured_ids.push(numId);
  addedNew = true;
  }
@@ -12617,7 +12672,7 @@ function openBadgeStatusModal() {
       'friendship', 'max_combo', 'egg_progress', 'egg_max',
       'evolve_count', 'buy_count', 'walk_steps', 'hatch_count',
       'battle_fever_left', 'battle_honey_left', 'partner_id', 'skate_active',
-      'bp', 'bt_best_streak', 'shiny_buy_cnt', 'giant_shiny_buy_cnt'
+      'bp', 'bt_best_streak', 'shiny_buy_cnt', 'giant_shiny_buy_cnt', 'rainbow_incense', 'streak_days', 'daily_solves', 'daily_corrects', 'study_coins'
     ];
     const ownedKeys = Object.keys(currentUser.inventory || {}).filter(
       k => !sysNumKeys.includes(k) && typeof currentUser.inventory[k] === 'number' && currentUser.inventory[k] > 0
