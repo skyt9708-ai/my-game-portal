@@ -1574,12 +1574,54 @@
     transform: none;
   }
 
-  /* 🌟 프렌들리숍 2탭(사탕 / BP) 및 BP 명예상점 외형 효과 */
-  .shop-tab-bar {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 5px;
-  }
+  /* 🌟 프렌들리숍 3탭(사탕 / BP / 탐구) 및 4탭 확장 지원 */
+ .shop-tab-bar {
+ display: grid;
+ grid-template-columns: repeat(4, 1fr);
+ gap: 4px;
+ }
+ .hall-skin-card-bg {
+ position: relative;
+ overflow: hidden;
+ }
+ .hall-skin-card-bg > * {
+ position: relative;
+ z-index: 1;
+ }
+ .hall-skin-pattern-svg {
+ position: absolute;
+ inset: 0;
+ width: 100%;
+ height: 100%;
+ pointer-events: none;
+ z-index: 0;
+ opacity: 0.36;
+ }
+ .hall-skin-num {
+ background: linear-gradient(135deg, #064e3b 0%, #047857 55%, #10b981 100%) !important;
+ border-color: #34d399 !important;
+ }
+ .hall-skin-alg {
+ background: linear-gradient(135deg, #450a0a 0%, #991b1b 55%, #ea580c 100%) !important;
+ border-color: #fb923c !important;
+ }
+ .hall-skin-stat {
+ background: linear-gradient(135deg, #0c2d48 0%, #145da0 55%, #2e8bc0 100%) !important;
+ border-color: #7dd3fc !important;
+ }
+ .hall-skin-func {
+ background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 55%, #db2777 100%) !important;
+ border-color: #f472b6 !important;
+ }
+ .hall-skin-geo {
+ background: linear-gradient(135deg, #090d26 0%, #1e1b4b 55%, #3730a3 100%) !important;
+ border-color: #a5b4fc !important;
+ }
+ .hall-skin-master {
+ background: linear-gradient(135deg, #422006 0%, #92400e 45%, #d97706 80%, #fbbf24 100%) !important;
+ border-color: #fde047 !important;
+ box-shadow: 0 0 12px rgba(251, 191, 36, 0.45) !important;
+ }
   .shop-tab-btn {
     background: #1e2436;
     color: #a8b2d1;
@@ -1957,26 +1999,44 @@
           <span style="font-size:9.5px; color:#ffd166; white-space:nowrap;">🍬<span id="shop-my-candy">0</span> · 🏅<span id="shop-my-bp">0</span> · 🪙<span id="shop-my-study">0</span></span>
         </div>
         <div class="shop-tab-bar">
-          <button class="shop-tab-btn active" id="shop-tab-candy" onclick="switchShopTab('candy')">🍬 사탕 상점</button>
-          <button class="shop-tab-btn" id="shop-tab-bp" onclick="switchShopTab('bp')">🏅 BP 명예상점</button>
-          <button class="shop-tab-btn" id="shop-tab-study" onclick="switchShopTab('study')">🪙 탐구 상점</button>
-        </div>
-        <div id="shop-tab-desc" style="font-size:10px; line-height:1.42; padding:6px 8px; border-radius:5px; background:#111827; border:1px solid #334155; color:#e2e8f0; word-break:keep-all;"></div>
-        <div class="shop-list" id="shop-items-container"></div>
-        <button class="btn-close-rank" onclick="closeShopModal()">상점 나가기 (X)</button>
-      </div>
-    </div>
+ <button class="shop-tab-btn active" id="shop-tab-candy" onclick="switchShopTab('candy')">🍬 사탕 상점</button>
+ <button class="shop-tab-btn" id="shop-tab-bp" onclick="switchShopTab('bp')">🏅 BP 명예상점</button>
+ <button class="shop-tab-btn" id="shop-tab-study" onclick="switchShopTab('study')">🪙 탐구 상점</button>
+ <button class="shop-tab-btn" id="shop-tab-dual" onclick="switchShopTab('dual')">🪙+🏅 듀얼결제</button>
+ </div>
+ <div id="shop-tab-desc" style="font-size:10px; line-height:1.42; padding:6px 8px; border-radius:5px; background:#111827; border:1px solid #334155; color:#e2e8f0; word-break:keep-all;"></div>
+ <div class="shop-list" id="shop-items-container"></div>
+ <button class="btn-close-rank" onclick="closeShopModal()">상점 나가기 (X)</button>
+ </div>
+ </div>
+
+ <!-- 🌟 전당 카드 스킨 별도 미리보기 팝업 모달 -->
+ <div id="skin-preview-modal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.88); z-index:10020; justify-content:center; align-items:center; padding:14px;">
+ <div style="width:100%; max-width:350px; background:#141824; border:2.5px solid #ffd166; border-radius:10px; padding:14px; color:#f8fafc; box-shadow:0 12px 32px rgba(0,0,0,0.75); display:flex; flex-direction:column; gap:10px;">
+ <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed #334155; padding-bottom:6px;">
+ <span id="skin-preview-title" style="font-size:12.5px; font-weight:bold; color:#ffd166;">🎨 전당 카드 스킨 미리보기</span>
+ <button type="button" onclick="closeSkinPreviewModal()" style="background:#dc2626; color:#fff; border:none; border-radius:5px; padding:4px 9px; font-size:10.5px; font-weight:bold; cursor:pointer;">닫기</button>
+ </div>
+ <div id="skin-preview-sample-card" class="lb-item hall-skin-card-bg" style="padding:10px; border-radius:7px; flex-wrap:wrap; pointer-events:none;"></div>
+ <div id="skin-preview-meta" style="font-size:10px; line-height:1.5; color:#cbd5e1; background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px;"></div>
+ <button type="button" onclick="closeSkinPreviewModal()" style="width:100%; padding:8px; font-size:11px; font-weight:bold; background:#2563eb; color:#fff; border:none; border-radius:6px; cursor:pointer;">닫기</button>
+ </div>
+ </div>
 
     <!-- 🌟 [여기에 삽입] 트레이너 인벤토리 가방 모달 -->
     <div id="bag-modal">
-      <div class="bag-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px dashed #a8dadc; padding-bottom:6px;">
-          <span style="font-size:13px; font-weight:bold; color:#a8dadc;" id="bag-modal-title">🎒 트레이너 가방</span>
-          <button onclick="closeBagModal()" style="background:#e63946; color:#fff; border:1px solid #111; padding:2px 6px; font-size:10px; cursor:pointer;">닫기(X)</button>
-        </div>
-        <div class="bag-list" id="bag-items-container"></div>
-      </div>
-    </div>
+ <div class="bag-card">
+ <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px dashed #a8dadc; padding-bottom:6px;">
+ <span style="font-size:13px; font-weight:bold; color:#a8dadc;" id="bag-modal-title">🎒 트레이너 가방</span>
+ <button onclick="closeBagModal()" style="background:#e63946; color:#fff; border:1px solid #111; padding:2px 6px; font-size:10px; cursor:pointer;">닫기(X)</button>
+ </div>
+ <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px;">
+ <button type="button" id="bag-tab-items" class="shop-tab-btn active" onclick="switchBagTab('items')">🎒 소모·도구</button>
+ <button type="button" id="bag-tab-cosmetics" class="shop-tab-btn" onclick="switchBagTab('cosmetics')">✨ 꾸미기</button>
+ </div>
+ <div class="bag-list" id="bag-items-container"></div>
+ </div>
+ </div>
 
     <!-- 로그인 모달 -->
     <div id="login-modal">
@@ -5740,7 +5800,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
   ];
 
   function playRandomAttackFx() {
-    const unlockedPack = !!(currentUser.inventory && currentUser.inventory.fx_pack_unlocked);
+ const unlockedPack = !!(currentUser.inventory && currentUser.inventory.fx_pack_unlocked && currentUser.inventory.fx_pack_equipped !== false);
     const extraSkills = unlockedPack ? [
       { name: "☄️ 용성군!", type: "fire" },
       { name: "💥 파괴광선!", type: "thunder" },
@@ -9931,17 +9991,22 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
    ? `⚪일반 ${sd.normalCnt}마리(+${sd.normalPts.toLocaleString()}) · 🔵희귀 ${sd.rareCnt}마리(+${sd.rarePts.toLocaleString()}) · 🟡전설 ${sd.legCnt}마리(+${sd.legPts.toLocaleString()})`
    : `도감 ${user.capturedCount}마리(+${sd.dexPts.toLocaleString()})`;
 
+ const skinId = String((user.inventory && user.inventory.equipped_hall_skin) || user.equipped_hall_skin || '').trim();
+ const skinObj = HALL_CARD_SKINS.find(s => s.skin_id === skinId);
+
  const item = document.createElement('div');
- item.className = `lb-item ${rankClass}`;
+ item.className = `lb-item ${rankClass} ${skinObj ? `hall-skin-card-bg ${skinObj.cssClass}` : ''}`.trim();
  item.style.cursor = 'pointer';
  item.style.flexWrap = 'wrap';
  item.title = '클릭하면 상세 점수 산출 내역을 확인할 수 있습니다';
 
+ const hasGoldName = !!(user.inventory && user.inventory.rank_name_color && user.inventory.rank_name_color_equipped !== false);
  item.innerHTML = `
+ ${skinObj ? (skinObj.svgPattern || '') : ''}
  <div class="lb-rank-num">${medalIcon}</div>
  <div class="lb-user-info">
  <div class="lb-user-name" style="display:flex; align-items:center; flex-wrap:wrap; gap:2px;">
- <span class="${(user.inventory && user.inventory.rank_name_color) ? 'lb-name-gold' : ''}">${user.id} ${user.name}</span>
+ <span class="${hasGoldName ? 'lb-name-gold' : ''}">${user.id} ${user.name}</span>
  ${isMe ? '<span style="font-size:8px; color:#06d6a0; margin-left:2px;">(나)</span>' : ''}
  ${specialRankHtml}
  ${partnerBadgeHtml}
@@ -11546,7 +11611,7 @@ if (typeof getMapsByUnitName === 'function') {
   // =======================================================
   // [7] 시트 연동 및 시스템 HUD
   // =======================================================
-const CLIENT_VERSION = "2026.12.07.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 동일하게 맞추세요
+const CLIENT_VERSION = "2026.12.11.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 동일하게 맞추세요
   let lastPageLoadedAt = Date.now();
 
   // 캐시를 무시하고 URL에 ?v=타임스탬프를 붙여 강제 새로고침
@@ -12877,16 +12942,94 @@ function openBadgeStatusModal() {
     { item_id: "ticket_legendary", name: "🟡 전설 포켓몬 교환권",      icon: "🟡", price: 15, desc: "보유 전설 포켓몬을 동일 등급 랜덤 개체로 교환합니다. (강화·별 승계)", type: "bag" }
   ];
 
+// 🌟 전당 카드 스킨 6종 (순수 CSS + 인라인 SVG 수학 패턴 · 듀얼결제 study_coins + inventory.bp)
+ const HALL_CARD_SKINS = [
+ {
+ skin_id: "hall_skin_num",
+ name: "수와 연산 · 에메랄드 수리 스킨",
+ icon: "🔢",
+ cssClass: "hall-skin-num",
+ coinCost: 6,
+ bpCost: 60,
+ reqUnits: ["수와 연산"],
+ reqAccuracy: 75,
+ desc: "포켓기어 [🏆 전당] 리그 TOP 10 카드 배경에 적용됩니다. ([🎒 가방 → ✨ 꾸미기] 장착/해제)",
+ svgPattern: `<svg class="hall-skin-pattern-svg" viewBox="0 0 120 48" preserveAspectRatio="none"><circle cx="20" cy="24" r="12" fill="none" stroke="#a7f3d0" stroke-width="1.2"/><line x1="8" y1="24" x2="32" y2="24" stroke="#a7f3d0" stroke-width="1"/><line x1="20" y1="12" x2="20" y2="36" stroke="#a7f3d0" stroke-width="1"/><text x="52" y="29" fill="#d1fae5" font-size="14" font-family="monospace">∑ π</text><rect x="86" y="10" width="22" height="22" rx="4" fill="none" stroke="#6ee7b7" stroke-width="1.2"/></svg>`
+ },
+ {
+ skin_id: "hall_skin_alg",
+ name: "문자와 식 · 용암 피타고라스 스킨",
+ icon: "🔺",
+ cssClass: "hall-skin-alg",
+ coinCost: 6,
+ bpCost: 60,
+ reqUnits: ["문자와 식"],
+ reqAccuracy: 75,
+ desc: "포켓기어 [🏆 전당] 리그 TOP 10 카드 배경에 적용됩니다. ([🎒 가방 → ✨ 꾸미기] 장착/해제)",
+ svgPattern: `<svg class="hall-skin-pattern-svg" viewBox="0 0 120 48" preserveAspectRatio="none"><polygon points="14,38 38,38 14,10" fill="none" stroke="#fed7aa" stroke-width="1.3"/><rect x="14" y="33" width="5" height="5" fill="none" stroke="#fed7aa" stroke-width="1"/><text x="50" y="29" fill="#ffedd5" font-size="12" font-family="monospace">a²+b²=c²</text></svg>`
+ },
+ {
+ skin_id: "hall_skin_stat",
+ name: "확률과 통계 · 심해 가우스 스킨",
+ icon: "📊",
+ cssClass: "hall-skin-stat",
+ coinCost: 6,
+ bpCost: 60,
+ reqUnits: ["확률과 통계"],
+ reqAccuracy: 75,
+ desc: "포켓기어 [🏆 전당] 리그 TOP 10 카드 배경에 적용됩니다. ([🎒 가방 → ✨ 꾸미기] 장착/해제)",
+ svgPattern: `<svg class="hall-skin-pattern-svg" viewBox="0 0 120 48" preserveAspectRatio="none"><path d="M 8 38 Q 34 4 56 26 T 106 38" fill="none" stroke="#bae6fd" stroke-width="1.4"/><line x1="56" y1="6" x2="56" y2="42" stroke="#7dd3fc" stroke-dasharray="2,2" stroke-width="1"/><text x="74" y="18" fill="#e0f2fe" font-size="11" font-family="monospace">σ μ</text></svg>`
+ },
+ {
+ skin_id: "hall_skin_func",
+ name: "함수 · 네온 데카르트 스킨",
+ icon: "📈",
+ cssClass: "hall-skin-func",
+ coinCost: 6,
+ bpCost: 60,
+ reqUnits: ["함수"],
+ reqAccuracy: 75,
+ desc: "포켓기어 [🏆 전당] 리그 TOP 10 카드 배경에 적용됩니다. ([🎒 가방 → ✨ 꾸미기] 장착/해제)",
+ svgPattern: `<svg class="hall-skin-pattern-svg" viewBox="0 0 120 48" preserveAspectRatio="none"><line x1="8" y1="24" x2="112" y2="24" stroke="#fbcfe8" stroke-width="1"/><line x1="40" y1="6" x2="40" y2="42" stroke="#fbcfe8" stroke-width="1"/><path d="M 16 40 Q 40 6 88 8" fill="none" stroke="#67e8f9" stroke-width="1.5"/><text x="68" y="38" fill="#fce7f3" font-size="11" font-family="monospace">y=f(x)</text></svg>`
+ },
+ {
+ skin_id: "hall_skin_geo",
+ name: "기하 · 은하수 유클리드 스킨",
+ icon: "📐",
+ cssClass: "hall-skin-geo",
+ coinCost: 6,
+ bpCost: 60,
+ reqUnits: ["기하"],
+ reqAccuracy: 75,
+ desc: "포켓기어 [🏆 전당] 리그 TOP 10 카드 배경에 적용됩니다. ([🎒 가방 → ✨ 꾸미기] 장착/해제)",
+ svgPattern: `<svg class="hall-skin-pattern-svg" viewBox="0 0 120 48" preserveAspectRatio="none"><circle cx="30" cy="24" r="15" fill="none" stroke="#c7d2fe" stroke-width="1.2"/><polygon points="78,10 96,24 78,38 60,24" fill="none" stroke="#a5b4fc" stroke-width="1.2"/><circle cx="106" cy="12" r="1.5" fill="#fff"/><circle cx="12" cy="10" r="1.5" fill="#fff"/></svg>`
+ },
+ {
+ skin_id: "hall_skin_master",
+ name: "전 단원 마스터 · 로열 골드 황금비 스킨",
+ icon: "👑",
+ cssClass: "hall-skin-master",
+ coinCost: 12,
+ bpCost: 120,
+ reqUnits: ["수와 연산", "문자와 식", "확률과 통계", "함수", "기하"],
+ reqAccuracy: 75,
+ desc: "포켓기어 [🏆 전당] 리그 TOP 10 카드 배경에 적용됩니다. ([🎒 가방 → ✨ 꾸미기] 장착/해제)",
+ svgPattern: `<svg class="hall-skin-pattern-svg" viewBox="0 0 120 48" preserveAspectRatio="none"><rect x="10" y="10" width="28" height="28" fill="none" stroke="#fef08a" stroke-width="1.3"/><path d="M 28 10 A 28 28 0 0 1 38 38" fill="none" stroke="#fffbeb" stroke-width="1.4"/><text x="48" y="29" fill="#fef9c3" font-size="13" font-family="monospace">φ ≈ 1.618</text></svg>`
+ }
+ ];
+
   let currentShopTab = 'candy';
 
   function switchShopTab(tab) {
-    currentShopTab = tab;
-    const cBtn = document.getElementById('shop-tab-candy');
-    const bBtn = document.getElementById('shop-tab-bp');
-    const sBtn = document.getElementById('shop-tab-study');
-    if (cBtn) cBtn.classList.toggle('active', tab === 'candy');
-    if (bBtn) bBtn.classList.toggle('active', tab === 'bp');
-    if (sBtn) sBtn.classList.toggle('active', tab === 'study');
+ currentShopTab = tab;
+ const cBtn = document.getElementById('shop-tab-candy');
+ const bBtn = document.getElementById('shop-tab-bp');
+ const sBtn = document.getElementById('shop-tab-study');
+ const dBtn = document.getElementById('shop-tab-dual');
+ if (cBtn) cBtn.classList.toggle('active', tab === 'candy');
+ if (bBtn) bBtn.classList.toggle('active', tab === 'bp');
+ if (sBtn) sBtn.classList.toggle('active', tab === 'study');
+ if (dBtn) dBtn.classList.toggle('active', tab === 'dual');
 
     const tabBarEl = document.querySelector('#shop-modal .shop-tab-bar') || document.getElementById('shop-tab-candy')?.parentElement;
     const anchorEl = document.getElementById('shop-list');
@@ -12955,26 +13098,149 @@ function openBadgeStatusModal() {
     }
 
     const descMap = {
-      candy: '<b style="color:#ffccd5;">🍬 사탕 상점:</b> 포획·미션으로 모은 사탕으로 스프레이·꿀·향로·마스터볼·알 등을 구매합니다.',
-      bp: '<b style="color:#90e0ef;">🏅 BP(배틀 포인트) 명예상점:</b> 배틀타워 연승으로 얻는 명예 포인트(BP)로 스킨·오라·3성 특훈권을 교환합니다.',
-      study: '<b style="color:#ffe66d;">🪙 탐구 상점:</b> 일일 10제·정화·약점 특훈으로 모은 탐구 코인으로 강화권·교환권·알·포션 등을 교환합니다.'
-    };
-    descEl.innerHTML = descMap[activeTab] || descMap.candy;
-  }
+ candy: '<b style="color:#ffccd5;">🍬 사탕 상점:</b> 포획·미션으로 모은 사탕으로 스프레이·꿀·향로·나침반·마스터볼·알 등을 구매합니다.',
+ bp: '<b style="color:#90e0ef;">🏅 BP(배틀 포인트) 명예상점:</b> 배틀타워 연승으로 얻는 BP로 오라·이펙트·부화 가속기·3성 특훈권을 교환합니다.',
+ study: '<b style="color:#ffe66d;">🪙 탐구 상점:</b> 일일 10제·정화·약점 특훈으로 모은 탐구 코인으로 강화권·교환권·진화석·도료·소환권을 교환합니다.',
+ dual: '<b style="color:#fde047;">🪙+🏅 듀얼결제(전당 스킨):</b> 탐구 코인과 BP를 동시에 사용해 [🏆 전당] TOP 10 카드 스킨(단원/전 단원 정답률 75%↑ 해금)을 구매합니다.'
+ };
+ descEl.innerHTML = descMap[activeTab] || descMap.candy;
+ }
 
-  // 상점 열기 (🍬 사탕 상점 / 🏅 BP 명예상점 / 🪙 탐구 코인 상점)
-  function openShopModal() {
-    const modal = document.getElementById('shop-modal');
-    const container = document.getElementById('shop-items-container');
-    const inv = currentUser.inventory || {};
-    currentShopTab = currentShopTab || 'candy';
-    syncShopTabHeader(currentShopTab);
-    document.getElementById('shop-my-candy').innerText = currentUser.candy_count;
-    const bpEl = document.getElementById('shop-my-bp');
-    if (bpEl) bpEl.innerText = Number(inv.bp) || 0;
-    const studyEl = document.getElementById('shop-my-study');
-    if (studyEl) studyEl.innerText = Number(inv.study_coins) || 0;
-    container.innerHTML = '';
+ function getHallSkinUnlockStatus(skinObj) {
+ const reqUnits = Array.isArray(skinObj.reqUnits) ? skinObj.reqUnits : [];
+ const reqAcc = Number(skinObj.reqAccuracy) || 75;
+ const details = reqUnits.map(uName => {
+ const acc = (typeof getUnitAccuracy === 'function') ? Number(getUnitAccuracy(uName)) || 0 : 0;
+ return { unit: uName, acc, ok: acc >= reqAcc };
+ });
+ const unlocked = details.length > 0 && details.every(d => d.ok);
+ return { unlocked, details, reqAcc };
+ }
+
+ function openSkinPreviewModal(skinId) {
+ const skin = HALL_CARD_SKINS.find(s => s.skin_id === skinId);
+ const modal = document.getElementById('skin-preview-modal');
+ const titleEl = document.getElementById('skin-preview-title');
+ const sampleEl = document.getElementById('skin-preview-sample-card');
+ const metaEl = document.getElementById('skin-preview-meta');
+ if (!skin || !modal || !sampleEl || !metaEl) return;
+
+ const status = getHallSkinUnlockStatus(skin);
+ const condText = status.details.map(d => `${d.unit} ${d.acc}%/${status.reqAcc}%`).join(' · ');
+
+ titleEl.innerText = `🎨 ${skin.name} 미리보기`;
+ sampleEl.className = `lb-item hall-skin-card-bg ${skin.cssClass}`;
+ sampleEl.innerHTML = `
+ ${skin.svgPattern || ''}
+ <div class="lb-rank-num" style="color:#fff;">🥇</div>
+ <div class="lb-user-info">
+ <div class="lb-user-name" style="color:#fff;">${currentUser.student_id || '10301'} ${currentUser.student_name || '트레이너'}</div>
+ <div class="lb-user-detail" style="color:#f8fafc;">리그 TOP 10 전당 카드 적용 예시</div>
+ </div>
+ <div class="lb-pts" style="color:#fff;">TOP 10</div>
+ `;
+ metaEl.innerHTML = `
+ <div>• <b>적용 위치:</b> 포켓기어 <b>[🏆 전당]</b> 리그 TOP 10 카드 배경 (구매 후 <b>[🎒 가방 → ✨ 꾸미기]</b>에서 장착/해제)</div>
+ <div>• <b>해금 조건(정답률 ${status.reqAcc}% 이상):</b> ${condText} (${status.unlocked ? '<b style="color:#34d399;">달성</b>' : '<b style="color:#f87171;">미달성</b>'})</div>
+ <div>• <b>듀얼결제 가격:</b> 🪙 ${skin.coinCost}개 + 🏅 ${skin.bpCost} BP</div>
+ `;
+ modal.style.display = 'flex';
+ }
+
+ function closeSkinPreviewModal() {
+ const modal = document.getElementById('skin-preview-modal');
+ if (modal) modal.style.display = 'none';
+ }
+
+ function buyDualHallSkin(skinId) {
+ const skin = HALL_CARD_SKINS.find(s => s.skin_id === skinId);
+ if (!skin) return;
+ if (!currentUser.inventory) currentUser.inventory = {};
+ const inv = currentUser.inventory;
+ if (!Array.isArray(inv.unlocked_hall_skins)) inv.unlocked_hall_skins = [];
+
+ if (inv.unlocked_hall_skins.includes(skin.skin_id)) {
+ showToast(`✅ 이미 [${skin.name}]을 보유 중입니다! ([🎒 가방 → ✨ 꾸미기]에서 장착)`);
+ return;
+ }
+
+ const status = getHallSkinUnlockStatus(skin);
+ if (!status.unlocked) {
+ playRetroSound('wrong');
+ const condStr = status.details.map(d => `${d.unit} ${d.acc}%`).join(', ');
+ showToast(`🔒 정답률 ${status.reqAcc}% 조건 미달! (현재: ${condStr})`);
+ return;
+ }
+
+ const curCoins = Number(inv.study_coins) || 0;
+ const curBp = Number(inv.bp) || 0;
+ if (curCoins < skin.coinCost || curBp < skin.bpCost) {
+ playRetroSound('wrong');
+ showToast(`🪙+🏅 재화 부족! (필요: 🪙${skin.coinCost} + 🏅${skin.bpCost} / 보유: 🪙${curCoins} + 🏅${curBp})`);
+ return;
+ }
+
+ inv.study_coins = curCoins - skin.coinCost;
+ inv.bp = curBp - skin.bpCost;
+ inv.unlocked_hall_skins.push(skin.skin_id);
+ inv.equipped_hall_skin = skin.skin_id;
+ cachedLeaderboardData = null;
+
+ playRetroSound('fanfare');
+ updateHud();
+ saveGameData();
+ openShopModal();
+ showToast(`🎨 [${skin.name}] 구매 및 전당 카드 장착 완료!`);
+ }
+
+ // 상점 열기 (🍬 사탕 상점 / 🏅 BP 명예상점 / 🪙 탐구 코인 상점 / 🪙+🏅 듀얼결제)
+ function openShopModal() {
+ const modal = document.getElementById('shop-modal');
+ const container = document.getElementById('shop-items-container');
+ const inv = currentUser.inventory || {};
+ currentShopTab = currentShopTab || 'candy';
+ syncShopTabHeader(currentShopTab);
+ document.getElementById('shop-my-candy').innerText = currentUser.candy_count;
+ const bpEl = document.getElementById('shop-my-bp');
+ if (bpEl) bpEl.innerText = Number(inv.bp) || 0;
+ const studyEl = document.getElementById('shop-my-study');
+ if (studyEl) studyEl.innerText = Number(inv.study_coins) || 0;
+ container.innerHTML = '';
+
+ if (currentShopTab === 'dual') {
+ const ownedSkins = Array.isArray(inv.unlocked_hall_skins) ? inv.unlocked_hall_skins : [];
+ const curCoins = Number(inv.study_coins) || 0;
+ const curBp = Number(inv.bp) || 0;
+
+ HALL_CARD_SKINS.forEach(skin => {
+ const st = getHallSkinUnlockStatus(skin);
+ const isOwned = ownedSkins.includes(skin.skin_id);
+ const canAfford = curCoins >= skin.coinCost && curBp >= skin.bpCost;
+ const canBuy = !isOwned && st.unlocked && canAfford;
+ const accSummary = st.details.map(d => `${d.unit}:${d.acc}%`).join(' · ');
+
+ const actionBtns = isOwned
+ ? `<button type="button" class="shop-buy-btn" style="background:#06d6a0; color:#111; cursor:default;" disabled>✅ 보유중</button>`
+ : `<button type="button" class="shop-buy-btn" style="background:${canBuy ? '#ffd166' : '#334155'}; color:${canBuy ? '#111' : '#94a3b8'}; cursor:${canBuy ? 'pointer' : 'not-allowed'};" ${canBuy ? '' : 'disabled'} onclick="buyDualHallSkin('${skin.skin_id}')">🪙${skin.coinCost}+🏅${skin.bpCost}</button>`;
+
+ const row = document.createElement('div');
+ row.className = 'shop-item-row';
+ row.innerHTML = `
+ <span style="font-size:22px;">${skin.icon}</span>
+ <div class="shop-item-info">
+ <div class="shop-item-name">${skin.name} ${st.unlocked ? '<span style="font-size:8.5px; color:#34d399;">[해금]</span>' : '<span style="font-size:8.5px; color:#f87171;">[잠금·75%↑]</span>'}</div>
+ <div class="shop-item-desc">${skin.desc}<br><span style="color:#93c5fd;">단원 정답률: ${accSummary}</span></div>
+ </div>
+ <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-end; flex-shrink:0;">
+ <button type="button" class="shop-buy-btn" style="background:#1e293b; color:#ffd166; border-color:#ffd166;" onclick="openSkinPreviewModal('${skin.skin_id}')">👁️ 미리보기</button>
+ ${actionBtns}
+ </div>
+ `;
+ container.appendChild(row);
+ });
+ modal.style.display = 'flex';
+ return;
+ }
 
     if (currentShopTab === 'study') {
       const curCoins = Number(inv.study_coins) || 0;
@@ -13204,32 +13470,162 @@ function openBadgeStatusModal() {
     showToast(`🪙 [${item.name}] 교환 완료! (가방에서 사용해 보세요)`);
   }
 
-  // 가방 열기 (배틀 중 / 필드 중 구분)
-  let isBagInBattle = false;
-  function openBagModal(inBattle) {
-    isBagInBattle = !!inBattle;
-    const modal = document.getElementById('bag-modal');
-    const container = document.getElementById('bag-items-container');
-    const title = document.getElementById('bag-modal-title');
-    title.innerText = isBagInBattle ? "🎒 배틀 가방" : "🎒 트레이너 가방";
-    container.innerHTML = '';
+  // 가방 열기 (배틀 중 / 필드 중 구분 + 소모·도구 / 꾸미기 탭)
+ let isBagInBattle = false;
+ let currentBagTab = 'items';
 
-    if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
-      currentUser.inventory = {};
-    }
+ function switchBagTab(tabName) {
+ currentBagTab = tabName || 'items';
+ const itemsBtn = document.getElementById('bag-tab-items');
+ const cosBtn = document.getElementById('bag-tab-cosmetics');
+ if (itemsBtn) itemsBtn.classList.toggle('active', currentBagTab === 'items');
+ if (cosBtn) cosBtn.classList.toggle('active', currentBagTab === 'cosmetics');
+ openBagModal(isBagInBattle);
+ }
 
-    // 🌟 시스템 내부 통계/상태 키는 가방 목록에서 제외 (신규 6종 아이템 키는 노출 허용)
-    const sysNumKeys = [
-      'friendship', 'max_combo', 'egg_progress', 'egg_max',
-      'evolve_count', 'buy_count', 'walk_steps', 'hatch_count',
-      'battle_fever_left', 'battle_honey_left', 'partner_id', 'skate_active',
-      'bp', 'bt_best_streak', 'shiny_buy_cnt', 'giant_shiny_buy_cnt',
-      'rainbow_incense', 'streak_days', 'daily_solves', 'daily_corrects',
-      'study_coins', 'daily_drill_count', 'unowned_compass_active', 'reserved_100k_id'
-    ];
-    const ownedKeys = Object.keys(currentUser.inventory || {}).filter(
-      k => !sysNumKeys.includes(k) && typeof currentUser.inventory[k] === 'number' && currentUser.inventory[k] > 0
-    );
+ function toggleEquipCosmetic(cosType, cosId) {
+ if (!currentUser.inventory) currentUser.inventory = {};
+ const inv = currentUser.inventory;
+
+ if (cosType === 'hall_skin') {
+ inv.equipped_hall_skin = (inv.equipped_hall_skin === cosId) ? '' : cosId;
+ cachedLeaderboardData = null;
+ showToast(inv.equipped_hall_skin ? "🎨 전당 카드 스킨을 장착했습니다!" : "🎨 전당 카드 스킨을 해제했습니다.");
+ } else if (cosType === 'aura_gold') {
+ const next = !inv.aura_gold_unlocked;
+ inv.aura_gold_unlocked = next;
+ if (next) inv.aura_rainbow_unlocked = false;
+ showToast(next ? "🌟 파트너 황금 오라를 장착했습니다!" : "🌟 파트너 황금 오라를 해제했습니다.");
+ } else if (cosType === 'aura_rainbow') {
+ const next = !inv.aura_rainbow_unlocked;
+ inv.aura_rainbow_unlocked = next;
+ if (next) inv.aura_gold_unlocked = false;
+ showToast(next ? "🌈 파트너 무지개 오라를 장착했습니다!" : "🌈 파트너 무지개 오라를 해제했습니다.");
+ } else if (cosType === 'fx_pack') {
+ inv.fx_pack_equipped = (inv.fx_pack_equipped === false) ? true : false;
+ showToast(inv.fx_pack_equipped ? "💥 타격 이펙트 팩을 장착했습니다!" : "💥 타격 이펙트 팩을 해제했습니다.");
+ } else if (cosType === 'name_color') {
+ inv.rank_name_color_equipped = (inv.rank_name_color_equipped === false) ? true : false;
+ showToast(inv.rank_name_color_equipped ? "👑 전당 닉네임 컬러권을 장착했습니다!" : "👑 전당 닉네임 컬러권을 해제했습니다.");
+ }
+
+ playRetroSound('ball');
+ saveGameData();
+ openBagModal(isBagInBattle);
+ }
+
+ function openBagModal(inBattle) {
+ isBagInBattle = !!inBattle;
+ const modal = document.getElementById('bag-modal');
+ const container = document.getElementById('bag-items-container');
+ const title = document.getElementById('bag-modal-title');
+ title.innerText = isBagInBattle ? "🎒 배틀 가방" : "🎒 트레이너 가방";
+ const itemsBtn = document.getElementById('bag-tab-items');
+ const cosBtn = document.getElementById('bag-tab-cosmetics');
+ if (itemsBtn) itemsBtn.classList.toggle('active', currentBagTab === 'items');
+ if (cosBtn) cosBtn.classList.toggle('active', currentBagTab === 'cosmetics');
+ container.innerHTML = '';
+
+ if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
+ currentUser.inventory = {};
+ }
+ const inv = currentUser.inventory;
+
+ if (currentBagTab === 'cosmetics') {
+ const cosmetics = [];
+ const unlockedSkins = Array.isArray(inv.unlocked_hall_skins) ? inv.unlocked_hall_skins : [];
+ unlockedSkins.forEach(sid => {
+ const sk = HALL_CARD_SKINS.find(x => x.skin_id === sid);
+ if (sk) {
+ cosmetics.push({
+ type: 'hall_skin',
+ id: sk.skin_id,
+ icon: sk.icon,
+ name: sk.name,
+ desc: "포켓기어 [🏆 전당] 리그 TOP 10 카드 배경 스킨",
+ equipped: inv.equipped_hall_skin === sk.skin_id,
+ canPreviewSkin: true
+ });
+ }
+ });
+ if ((Number(inv.bp_aura_gold) || 0) > 0 || inv.aura_gold_unlocked) {
+ cosmetics.push({
+ type: 'aura_gold',
+ id: 'bp_aura_gold',
+ icon: '🌟',
+ name: '파트너 황금 오라',
+ desc: '배틀 파트너 발판에 황금빛 오라 표시',
+ equipped: !!inv.aura_gold_unlocked
+ });
+ }
+ if ((Number(inv.bp_aura_rainbow) || 0) > 0 || inv.aura_rainbow_unlocked) {
+ cosmetics.push({
+ type: 'aura_rainbow',
+ id: 'bp_aura_rainbow',
+ icon: '🌈',
+ name: '파트너 무지개 오라',
+ desc: '배틀 파트너 발판에 무지갯빛 오라 표시',
+ equipped: !!inv.aura_rainbow_unlocked
+ });
+ }
+ if (inv.fx_pack_unlocked) {
+ cosmetics.push({
+ type: 'fx_pack',
+ id: 'bp_fx_pack',
+ icon: '💥',
+ name: '타격 이펙트 팩',
+ desc: '배틀 공격 시 용성군·파괴광선·블리자드 연출',
+ equipped: inv.fx_pack_equipped !== false
+ });
+ }
+ if (inv.rank_name_color) {
+ cosmetics.push({
+ type: 'name_color',
+ id: 'bp_name_color',
+ icon: '👑',
+ name: '전당 닉네임 컬러권',
+ desc: '전당 랭킹 닉네임 골드 컬러 적용',
+ equipped: inv.rank_name_color_equipped !== false
+ });
+ }
+
+ if (cosmetics.length === 0) {
+ container.innerHTML = `<div style="text-align:center; color:#888; padding:26px 0; font-size:11px;">보유 중인 꾸미기 아이템이나 전당 카드 스킨이 없습니다.<br>상점의 [🪙+🏅 듀얼결제] 또는 [🏅 BP 명예상점]에서 확인해 보세요!</div>`;
+ } else {
+ cosmetics.forEach(c => {
+ const row = document.createElement('div');
+ row.className = 'bag-item-row';
+ row.innerHTML = `
+ <span style="font-size:22px;">${c.icon}</span>
+ <div class="bag-item-info">
+ <div class="bag-item-name">${c.name}</div>
+ <div class="bag-item-desc">${c.desc}</div>
+ </div>
+ <div style="display:flex; gap:4px; align-items:center;">
+ ${c.canPreviewSkin ? `<button type="button" class="bag-use-btn" style="background:#1e293b; color:#ffd166; border-color:#ffd166;" onclick="openSkinPreviewModal('${c.id}')">👁️ 미리보기</button>` : ''}
+ <button type="button" class="bag-use-btn" style="background:${c.equipped ? '#06d6a0' : '#4cc9f0'}; color:#111; font-weight:bold;" onclick="toggleEquipCosmetic('${c.type}', '${c.id}')">${c.equipped ? '해제' : '장착'}</button>
+ </div>
+ `;
+ container.appendChild(row);
+ });
+ }
+ modal.style.display = 'flex';
+ return;
+ }
+
+ // 🌟 시스템 내부 통계/상태/꾸미기 키는 일반 가방 목록에서 제외
+ const sysNumKeys = [
+ 'friendship', 'max_combo', 'egg_progress', 'egg_max',
+ 'evolve_count', 'buy_count', 'walk_steps', 'hatch_count',
+ 'battle_fever_left', 'battle_honey_left', 'partner_id', 'skate_active',
+ 'bp', 'bt_best_streak', 'shiny_buy_cnt', 'giant_shiny_buy_cnt',
+ 'rainbow_incense', 'streak_days', 'daily_solves', 'daily_corrects',
+ 'study_coins', 'daily_drill_count', 'unowned_compass_active', 'reserved_100k_id',
+ 'bp_aura_gold', 'bp_aura_rainbow', 'daily_drill_set_coin_date', 'patch_reward_date'
+ ];
+ const ownedKeys = Object.keys(currentUser.inventory || {}).filter(
+ k => !sysNumKeys.includes(k) && typeof currentUser.inventory[k] === 'number' && currentUser.inventory[k] > 0
+ );
 
     if (ownedKeys.length === 0) {
       container.innerHTML = `<div style="text-align:center; color:#888; padding:30px 0; font-size:11px;">보유 중인 아이템이 없습니다.<br>프렌들리숍에서 사탕으로 구매해보세요!</div>`;
