@@ -9062,36 +9062,31 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     });
 
     const statsByUnit = new Map();
-    const playedUnits = [];
+  const weakSet = new Set();
+  const challengeSet = new Set();
 
-    unitEntries.forEach(uEntry => {
-      let attempts = 0;
-      let wrong = 0;
-      uEntry.mapIds.forEach(mid => {
-        const ms = mapStats.get(mid);
-        if (ms) {
-          attempts += ms.attempts;
-          wrong += ms.wrong;
-        }
-      });
-      const correct = Math.max(0, attempts - wrong);
-      const accuracy = attempts > 0 ? (correct / attempts) * 100 : null;
-      statsByUnit.set(uEntry.unit, { attempts, correct, accuracy });
-      if (attempts > 0) playedUnits.push({ unit: uEntry.unit, accuracy });
-    });
-
-    const weakSet = new Set();
-    if (playedUnits.length > 0) {
-      const under60 = playedUnits.filter(item => item.accuracy < 60);
-      if (under60.length > 0) {
-        under60.forEach(item => weakSet.add(item.unit));
-      } else {
-        const minAcc = Math.min(...playedUnits.map(item => item.accuracy));
-        playedUnits.filter(item => item.accuracy === minAcc).forEach(item => weakSet.add(item.unit));
+  unitEntries.forEach(uEntry => {
+    let attempts = 0;
+    let wrong = 0;
+    uEntry.mapIds.forEach(mid => {
+      const ms = mapStats.get(mid);
+      if (ms) {
+        attempts += ms.attempts;
+        wrong += ms.wrong;
       }
-    }
+    });
+    const correct = Math.max(0, attempts - wrong);
+    const accuracy = attempts > 0 ? (correct / attempts) * 100 : null;
+    statsByUnit.set(uEntry.unit, { attempts, correct, accuracy });
 
-    return { statsByUnit, weakSet };
+    if (attempts === 0) {
+      challengeSet.add(uEntry.unit);
+    } else if (accuracy < 65) {
+      weakSet.add(uEntry.unit);
+    }
+  });
+
+  return { statsByUnit, weakSet, challengeSet };
   }
 
   function renderTimeAttackUI() {
@@ -9125,7 +9120,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
 
     const usedToday = hasUsedTimeAttackToday();
     const unitEntries = buildUnitMapIndex();
-    const { statsByUnit, weakSet } = evaluateWeakUnits(unitEntries);
+    const { statsByUnit, weakSet, challengeSet } = evaluateWeakUnits(unitEntries);
 
     if (!timeAttackState.selectedUnit && unitEntries.length > 0) {
       timeAttackState.selectedUnit = unitEntries[0].unit;
@@ -9134,10 +9129,16 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     const unitButtonsHtml = unitEntries.map(u => {
       const isSelected = u.unit === timeAttackState.selectedUnit;
       const isWeak = weakSet.has(u.unit);
+      const isChallenge = challengeSet.has(u.unit);
       const st = statsByUnit.get(u.unit);
       const accText = (st && st.attempts > 0)
         ? `정답률 ${Math.round(st.accuracy)}% (${st.correct}/${st.attempts})`
-        : '풀이 기록 없음';
+        : '풀이 기록 없음 · 보너스 보상 추가';
+      const statusBadgeHtml = isWeak
+        ? '<span style="background:#e63946; color:#fff; padding:1px 5px; border-radius:4px; font-size:9px; margin-left:4px;">⚠️ 취약단원</span>'
+        : (isChallenge
+          ? '<span style="background:#f59f00; color:#111; padding:1px 5px; border-radius:4px; font-size:9px; font-weight:bold; margin-left:4px;">🔥 도전!</span>'
+          : '');
       const fallbackMaps = (typeof getMapsByUnitName === 'function') ? getMapsByUnitName(u.unit) : [];
       const mapList = (Array.isArray(u.mapNames) && u.mapNames.length > 0) ? u.mapNames : fallbackMaps;
       const mapText = mapList.length > 0 ? `🗺️ ${mapList.join(', ')}` : '🗺️ 출제 맵 정보 없음';
@@ -9147,7 +9148,7 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
           style="text-align:left; padding:7px 9px; border-radius:6px; border:1.5px solid ${isSelected ? '#ffd166' : '#3a506b'}; background:${isSelected ? '#243b55' : '#16213e'}; color:#fff; font-size:10.5px; cursor:pointer;">
           <div style="font-weight:bold;">
             ${u.unit}
-            ${isWeak ? '<span style="background:#e63946; color:#fff; padding:1px 5px; border-radius:4px; font-size:9px; margin-left:4px;">⚠️ 취약단원</span>' : ''}
+            ${statusBadgeHtml}
           </div>
           <div style="font-size:9px; color:#90e0ef; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${mapList.join(', ')}">${mapText}</div>
           <div style="font-size:9px; color:#a8b2d1; margin-top:2px;">${accText}</div>
@@ -9254,23 +9255,25 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       return;
     }
     const unitEntries = buildUnitMapIndex();
-    const { weakSet } = evaluateWeakUnits(unitEntries);
+    const { weakSet, challengeSet } = evaluateWeakUnits(unitEntries);
     const unit = timeAttackState.selectedUnit || (unitEntries[0] && unitEntries[0].unit) || '';
     const diff = timeAttackState.selectedDiff || '하';
     const pool = buildTimeAttackPool(unit, diff);
 
     if (!pool.length) {
-      showToast("출제 가능한 Phase 3 문제가 없습니다.");
+      showToast("출제 가능한 문제가 없습니다.");
       return;
     }
 
     if (timeAttackState.timerId) clearInterval(timeAttackState.timerId);
 
+    const isChallengeUnit = challengeSet.has(unit);
     timeAttackState = {
       active: true,
       selectedUnit: unit,
       selectedDiff: diff,
-      isWeakUnit: weakSet.has(unit),
+      isWeakUnit: weakSet.has(unit) || isChallengeUnit,
+      isChallengeUnit,
       timeLeft: TIMEATTACK_DURATION_SEC,
       timerId: null,
       correctCount: 0,
@@ -9476,14 +9479,15 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
 
   function renderTimeAttackRewardView(panel) {
     const b = calcTimeAttackRewardBundle();
+    const bonusBadgeText = timeAttackState.isChallengeUnit ? '🔥 첫 도전 보너스 적용' : '⚠️ 취약단원 보너스 적용';
     const coinGuideText = b.coinEligible
-      ? `취약단원 10정답+ & 정답률 ${b.accuracyPct}% 달성! (🪙 +${b.studyCoin}코인 지급)`
-      : `탐구 코인 조건: 취약단원 + 10문제 이상 정답 + 정답률 80%↑ 시 10정답부터 1코인씩 (현재 정답 ${timeAttackState.correctCount}개 · 정답률 ${b.accuracyPct}%)`;
+      ? `취약·도전 단원 10정답+ & 정답률 ${b.accuracyPct}% 달성! (🪙 +${b.studyCoin}코인 지급)`
+      : `탐구 코인 조건: 취약·도전 단원 + 10문제 이상 정답 + 정답률 80%↑ 시 10정답부터 1코인씩 (현재 정답 ${timeAttackState.correctCount}개 · 정답률 ${b.accuracyPct}%)`;
     panel.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:8px; color:#fff; font-size:10.5px;">
         <div style="background:#1b263b; border:1.5px solid #06d6a0; border-radius:6px; padding:9px;">
           <div style="font-weight:bold; color:#06d6a0;">🎉 120초 완주 성공!</div>
-          <div style="margin-top:4px;">단원: <b>${timeAttackState.selectedUnit}</b> (${timeAttackState.selectedDiff})${timeAttackState.isWeakUnit ? ' · <b>⚠️ 취약단원 보너스 적용</b>' : ''}</div>
+          <div style="margin-top:4px;">단원: <b>${timeAttackState.selectedUnit}</b> (${timeAttackState.selectedDiff})${timeAttackState.isWeakUnit ? ` · <b>${bonusBadgeText}</b>` : ''}</div>
           <div>정답 <b>${timeAttackState.correctCount}문제</b> · 오답 <b>${timeAttackState.wrongCount}회</b> / 시도 ${timeAttackState.solvedCount}문제</div>
           <div style="margin-top:4px; color:#ffd166;">기본 지급 예정: 🍬 +${b.baseCandy}개, ⚡ BP +${b.baseTotalBp}, 🪙 +${b.studyCoin}코인</div>
           <div style="margin-top:2px; font-size:9px; color:#90e0ef;">${coinGuideText}</div>
