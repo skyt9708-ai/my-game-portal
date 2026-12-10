@@ -1963,7 +1963,6 @@
         </div>
         <div id="shop-tab-desc" style="font-size:10px; line-height:1.42; padding:6px 8px; border-radius:5px; background:#111827; border:1px solid #334155; color:#e2e8f0; word-break:keep-all;"></div>
         <div class="shop-list" id="shop-items-container"></div>
-        <div class="shop-list" id="shop-items-container"></div>
         <button class="btn-close-rank" onclick="closeShopModal()">상점 나가기 (X)</button>
       </div>
     </div>
@@ -2587,6 +2586,76 @@
     inventory: {}, // 🌟 [추가] { item_id: count } 형태 인벤토리
     partner_id: null // 🌟 [추가] 대표 파트너 포켓몬 도감 번호 (기본 null)
   };
+
+  function normalizeMonKey(rawKey) {
+    const num = Number(rawKey);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    const rounded = Number(num.toFixed(1));
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  }
+
+  function normalizeUserMonData(user) {
+    if (!user || typeof user !== 'object') return user;
+    if (!user.inventory || typeof user.inventory !== 'object') user.inventory = {};
+    const inv = user.inventory;
+    const maxFriend = (typeof MAX_FRIENDSHIP === 'number' && MAX_FRIENDSHIP > 0) ? MAX_FRIENDSHIP : 1000;
+
+    // 1. captured_ids 소수점 오차 제거 및 중복 제거(숫자/문자열 키 통일)
+    const idSet = new Set();
+    const cleanCapturedIds = [];
+    (Array.isArray(user.captured_ids) ? user.captured_ids : []).forEach(rawId => {
+      const key = normalizeMonKey(rawId);
+      if (key === null || idSet.has(key)) return;
+      idSet.add(key);
+      cleanCapturedIds.push(Number(key));
+    });
+    user.captured_ids = cleanCapturedIds;
+
+    // 2. upgrades 중복 키 병합(동일 정규화 ID 중 가장 높은 강화 수치 채택)
+    const cleanUpgrades = {};
+    if (inv.upgrades && typeof inv.upgrades === 'object') {
+      Object.entries(inv.upgrades).forEach(([rawKey, rawLv]) => {
+        const key = normalizeMonKey(rawKey);
+        if (key === null) return;
+        const lv = Math.max(0, Math.min(5, Math.floor(Number(rawLv) || 0)));
+        const prev = Number(cleanUpgrades[key]) || 0;
+        cleanUpgrades[key] = Math.max(prev, lv);
+      });
+    }
+    inv.upgrades = cleanUpgrades;
+
+    // 3. mon_friendship 중복 키 병합(동일 정규화 ID 중 가장 높은 친밀도 채택)
+    const cleanFriendship = {};
+    if (inv.mon_friendship && typeof inv.mon_friendship === 'object') {
+      Object.entries(inv.mon_friendship).forEach(([rawKey, rawVal]) => {
+        const key = normalizeMonKey(rawKey);
+        if (key === null) return;
+        const val = Math.max(0, Math.min(maxFriend, Number(rawVal) || 0));
+        const prev = Number(cleanFriendship[key]) || 0;
+        cleanFriendship[key] = Math.max(prev, val);
+      });
+    }
+    user.captured_ids.forEach(cid => {
+      const key = normalizeMonKey(cid);
+      if (key !== null && !Object.prototype.hasOwnProperty.call(cleanFriendship, key)) {
+        cleanFriendship[key] = 20;
+      }
+    });
+    inv.mon_friendship = cleanFriendship;
+
+    // 4. partner_id 정규화 및 대표 파트너 친밀도 동기화
+    const partnerKey = normalizeMonKey(user.partner_id);
+    if (partnerKey !== null) {
+      user.partner_id = Number(partnerKey);
+      const pFriend = Number(cleanFriendship[partnerKey]) || 0;
+      const legacyFriend = Math.max(0, Math.min(maxFriend, Number(inv.friendship) || 0));
+      const syncedFriend = Math.max(pFriend, legacyFriend);
+      cleanFriendship[partnerKey] = syncedFriend;
+      inv.friendship = syncedFriend;
+    }
+
+    return user;
+  }
 
   // 피버 및 배틀 상태
   let feverTimer = null;
@@ -4952,9 +5021,11 @@ function getPartnerFriendshipInfo() {
       return { pMon: null, pName: '', pTier: 'normal', upgLv: 0, hasAdvantage: false };
     }
 
-    const pName = isGiantP
-      ? `${pVariant ? pVariant.prefix + ' ' : ''}거대 ${pMon.name}`
-      : (pVariant ? `${pVariant.prefix} ${pMon.name}` : pMon.name);
+    const pName = (typeof getCanonicalMonsterDisplayName === 'function')
+      ? getCanonicalMonsterDisplayName(pNumId, pMon.name)
+      : (isGiantP
+        ? `${pVariant ? pVariant.prefix + ' ' : ''}거대 ${pMon.name}`
+        : (pVariant ? `${pVariant.prefix} ${pMon.name}` : pMon.name));
     const pTier = String(pMon.tier || 'normal').toLowerCase().trim();
     const upgLv = (currentUser.inventory && currentUser.inventory.upgrades && Number(currentUser.inventory.upgrades[pNumId])) || 0;
     const pType = String(pMon.type || '').toLowerCase().trim();
@@ -5153,8 +5224,30 @@ function getPartnerFriendshipInfo() {
     }
     if (mapFiltered.length === 0) mapFiltered = basePool;
 
-    // 🌟 3. 추첨된 티어(targetTier)에 일치하는 몬스터 추출
-    let candidates = mapFiltered.filter(m => String(m.tier || "").toLowerCase() === targetTier);
+    const encInv = currentUser.inventory || {};
+    const reserved100kId = Number(encInv.reserved_100k_id) || 0;
+    const reserved100kMon = reserved100kId >= SPECIAL_100K_OFFSET
+      ? monsterPool.find(m => Number(m.id) === reserved100kId)
+      : null;
+
+    if (reserved100kMon) {
+      delete encInv.reserved_100k_id;
+      saveGameData();
+    }
+
+    // 🌟 3. 추첨된 티어(targetTier)에 일치하는 몬스터 추출 (예약 100K / 미수집 추적 나침반 우선 적용)
+    let candidates = reserved100kMon
+      ? [reserved100kMon]
+      : mapFiltered.filter(m => String(m.tier || "").toLowerCase() === targetTier);
+
+    if (!reserved100kMon && encInv.unowned_compass_active) {
+      const unownedInMap = mapFiltered.filter(m => !isBaseMonsterCaught(m.id));
+      if (unownedInMap.length > 0) {
+        candidates = unownedInMap;
+      }
+      delete encInv.unowned_compass_active;
+      saveGameData();
+    }
     
     // 만약 해당 티어 몬스터가 맵에 없다면 'normal' 몬스터를 대체 출현 (전설이 막 튀어나오는 것 방지)
     if (candidates.length === 0) {
@@ -5290,10 +5383,9 @@ const chosenBattle = createFormattedBattle(currentMapId, biomeType);
       const pMon = monsterPool.find(m => Number(m.id) === pBaseId);
 
       if (pMon || isGiantP) {
-        const baseName = pMon ? pMon.name : `포켓몬 No.${pBaseId}`;
-        const pDisplayName = isGiantP
-          ? `${pVariant ? pVariant.prefix + ' ' : ''}거대 ${baseName}`
-          : (pVariant ? `${pVariant.prefix} ${baseName}` : baseName);
+        const pDisplayName = (typeof getCanonicalMonsterDisplayName === 'function')
+          ? getCanonicalMonsterDisplayName(pNumId, pMon && pMon.name)
+          : (pMon ? String(pMon.name || '').trim() : `포켓몬 No.${pBaseId}`);
 
         const fallbackSrc = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pBaseId}.png`;
         const giantSrc = (pMon && (pMon.giantSprite || pMon.giant_sprite || pMon.bossSprite)) || '';
@@ -5411,9 +5503,9 @@ const chosenBattle = createFormattedBattle(currentMapId, biomeType);
     }
 
     const bonus = pBonusObj || getPartnerBattleBonus(currentMapId);
-    const pDisplayName = isGiantP
-      ? `${pVariant ? pVariant.prefix + ' ' : ''}거대 ${pMon.name}`
-      : (pVariant ? `${pVariant.prefix} ${pMon.name}` : pMon.name);
+    const pDisplayName = (typeof getCanonicalMonsterDisplayName === 'function')
+      ? getCanonicalMonsterDisplayName(pNumId, pMon && pMon.name)
+      : (pMon ? String(pMon.name || '').trim() : `포켓몬 No.${pBaseId}`);
     const lvTag = bonus.upgLv > 0 ? ` +${bonus.upgLv}강` : '';
     const curSolves = getPartnerSolveCount(pNumId);
 
@@ -9799,26 +9891,15 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
  const pSrc = pMon
  ? (pMon.sprite || `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pBaseId}.png`)
  : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pBaseId}.png`;
- const rawPName = pMon ? String(pMon.name || '').trim() : '';
- const hasGmaxInName = /초거다이|거다이맥스/.test(rawPName);
- const hasGiantInName = /(^|\s)거대(\s|$)/.test(rawPName);
- const cleanedPName = rawPName
- .replace(/^(?:거대\s+|초거다이\s+|금색\s+)+/g, '')
- .replace(/\s*(?:거대\s+)+/g, ' ')
- .replace(/\s*(?:금색\s+)+/g, ' ')
- .trim();
-
- const prefixParts = [];
- if (isGiantP || hasGmaxInName || hasGiantInName) {
- prefixParts.push((hasGmaxInName || pNumId >= 100000) ? '초거다이' : '거대');
- }
- const varPrefix = (pVariant && pVariant.prefix) ? String(pVariant.prefix).trim() : '';
- if (varPrefix && !prefixParts.includes(varPrefix)) {
- prefixParts.push(varPrefix);
- }
-
- const pDisplayName = pMon
- ? `${prefixParts.join(' ')}${prefixParts.length ? ' ' : ''}${cleanedPName || rawPName}`
+ const matchedRaidNpc = (typeof npcPool !== 'undefined' && Array.isArray(npcPool))
+ ? npcPool.find(npc => {
+ if (String(npc.type || '').toLowerCase().trim() !== 'raid') return false;
+ const parsed = parseInt(String(npc.reward_val || '').split(':')[0].replace(/[^0-9]/g, ''), 10);
+ return !isNaN(parsed) && parsed === pBaseId;
+ })
+ : null;
+ const pDisplayName = (pMon || matchedRaidNpc)
+ ? getCanonicalMonsterDisplayName(pNumId, (pMon && pMon.name) || (matchedRaidNpc && matchedRaidNpc.name))
  : formatDexNo(pNumId);
  const shinyCls = pVariant ? pVariant.cssClass : '';
 
@@ -10183,6 +10264,126 @@ const fallbackLabels = {
     return '🌱 교감중(300↑ 친근·700↑ 단짝)';
   }
 
+  function cleanMonsterBaseName(rawName, fallbackId) {
+    const prefixRegex = /^(?:✨\s*)?(?:금색|알비노|에메랄드|루비|다크|초거다이|거다이|거대)\s*/;
+    let cleaned = String(rawName || '').trim();
+    while (prefixRegex.test(cleaned)) {
+      cleaned = cleaned.replace(prefixRegex, '').trim();
+    }
+    return cleaned || (fallbackId ? `포켓몬 No.${fallbackId}` : '포켓몬');
+  }
+
+  function getCanonicalMonsterDisplayName(monId, rawNameHint) {
+    const numId = Number(monId);
+    if (!Number.isFinite(numId) || numId <= 0) return rawNameHint || '포켓몬';
+    const isGiant = (typeof isGiantMonsterId === 'function') ? isGiantMonsterId(numId) : (numId >= 10000 && numId < 100000);
+    const baseId = isGiant
+      ? ((typeof toBaseMonsterId === 'function') ? toBaseMonsterId(numId) : Math.floor(numId - 10000))
+      : Math.floor(numId);
+    const baseMon = (typeof monsterPool !== 'undefined' && Array.isArray(monsterPool))
+      ? monsterPool.find(m => Number(m.id) === Number(numId) || Number(m.id) === Number(baseId))
+      : null;
+    const matchedNpc = (!isGiant && typeof npcPool !== 'undefined' && Array.isArray(npcPool))
+      ? npcPool.find(npc => {
+          if (String(npc.type || '').toLowerCase().trim() !== 'raid') return false;
+          const parsed = parseInt(String(npc.reward_val || '').split(':')[0].replace(/[^0-9]/g, ''), 10);
+          return !isNaN(parsed) && parsed === baseId;
+        })
+      : null;
+    const variant = isGiant
+      ? ((typeof getGiantShinyVariant === 'function') ? getGiantShinyVariant(numId) : null)
+      : ((typeof getShinyVariantById === 'function') ? getShinyVariantById(numId) : null);
+
+    const sourceText = [
+      rawNameHint,
+      baseMon && baseMon.name,
+      matchedNpc && matchedNpc.name
+    ].filter(Boolean).join(' ');
+    const cleanName = cleanMonsterBaseName(
+      rawNameHint || (baseMon && baseMon.name) || (matchedNpc && matchedNpc.name),
+      baseId
+    );
+    const isGigantamax = /초거다이|거다이/.test(sourceText);
+    const isSpecial100k = Number(baseId) >= ((typeof SPECIAL_100K_OFFSET !== 'undefined') ? SPECIAL_100K_OFFSET : 100000);
+
+    const prefixParts = [];
+    if (variant && variant.prefix) prefixParts.push(String(variant.prefix).trim());
+    if (isGiant) {
+      prefixParts.push((isGigantamax && isSpecial100k) ? '초거다이' : '거대');
+    }
+    return prefixParts.length > 0 ? `${prefixParts.join(' ')} ${cleanName}` : cleanName;
+  }
+
+  function normalizeMonKey(rawKey) {
+    const num = Number(rawKey);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    const rounded = Number(num.toFixed(1));
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  }
+
+  function normalizeUserMonData(user) {
+    if (!user || typeof user !== 'object') return user;
+    if (!user.inventory || typeof user.inventory !== 'object') user.inventory = {};
+    const inv = user.inventory;
+    const maxFriend = (typeof MAX_FRIENDSHIP === 'number' && MAX_FRIENDSHIP > 0) ? MAX_FRIENDSHIP : 1000;
+
+    // 1. captured_ids 소수점 오차 제거 및 중복 제거(숫자/문자열 키 통일)
+    const idSet = new Set();
+    const cleanCapturedIds = [];
+    (Array.isArray(user.captured_ids) ? user.captured_ids : []).forEach(rawId => {
+      const key = normalizeMonKey(rawId);
+      if (key === null || idSet.has(key)) return;
+      idSet.add(key);
+      cleanCapturedIds.push(typeof key === 'number' ? key : Number(key));
+    });
+    user.captured_ids = cleanCapturedIds;
+
+    // 2. upgrades 중복 키 병합(동일 정규화 ID 중 가장 높은 강화 수치 채택)
+    const cleanUpgrades = {};
+    if (inv.upgrades && typeof inv.upgrades === 'object') {
+      Object.entries(inv.upgrades).forEach(([rawKey, rawLv]) => {
+        const key = normalizeMonKey(rawKey);
+        if (key === null) return;
+        const lv = Math.max(0, Math.min(5, Math.floor(Number(rawLv) || 0)));
+        const prev = Number(cleanUpgrades[key]) || 0;
+        cleanUpgrades[key] = Math.max(prev, lv);
+      });
+    }
+    inv.upgrades = cleanUpgrades;
+
+    // 3. mon_friendship 중복 키 병합(동일 정규화 ID 중 가장 높은 친밀도 채택)
+    const cleanFriendship = {};
+    if (inv.mon_friendship && typeof inv.mon_friendship === 'object') {
+      Object.entries(inv.mon_friendship).forEach(([rawKey, rawVal]) => {
+        const key = normalizeMonKey(rawKey);
+        if (key === null) return;
+        const val = Math.max(0, Math.min(maxFriend, Number(rawVal) || 0));
+        const prev = Number(cleanFriendship[key]) || 0;
+        cleanFriendship[key] = Math.max(prev, val);
+      });
+    }
+    user.captured_ids.forEach(cid => {
+      const key = normalizeMonKey(cid);
+      if (key !== null && !Object.prototype.hasOwnProperty.call(cleanFriendship, key)) {
+        cleanFriendship[key] = 20;
+      }
+    });
+    inv.mon_friendship = cleanFriendship;
+
+    // 4. partner_id 정규화 및 대표 파트너 친밀도 동기화
+    const partnerKey = normalizeMonKey(user.partner_id);
+    if (partnerKey !== null) {
+      user.partner_id = typeof partnerKey === 'number' ? partnerKey : Number(partnerKey);
+      const pFriend = Number(cleanFriendship[partnerKey]) || 0;
+      const legacyFriend = Math.max(0, Math.min(maxFriend, Number(inv.friendship) || 0));
+      const syncedFriend = Math.max(pFriend, legacyFriend);
+      cleanFriendship[partnerKey] = syncedFriend;
+      inv.friendship = syncedFriend;
+    }
+
+    return user;
+  }
+
   function renderDexList() {
     const list = document.getElementById('dex-list');
     list.innerHTML = '';
@@ -10308,6 +10509,17 @@ const fallbackLabels = {
       }
     });
 
+    // 🌟 동일 도감 ID(부동소수점 오차 포함) 중복 카드 제거
+    const uniqueDexMap = new Map();
+    combinedDexPool.forEach(mon => {
+      const normalizedId = Number(Number(mon.id).toFixed(1));
+      if (isNaN(normalizedId) || normalizedId <= 0) return;
+      if (!uniqueDexMap.has(normalizedId)) {
+        uniqueDexMap.set(normalizedId, { ...mon, id: normalizedId });
+      }
+    });
+    const dedupedDexPool = Array.from(uniqueDexMap.values());
+
 
 // 1~2. 3단계 교차 필터(수집 · 분류 · 맵/지형) 및 검색어 필터링
     const activeStatus = (!currentDexStatusFilter || currentDexStatusFilter === 'all')
@@ -10338,7 +10550,7 @@ const fallbackLabels = {
     const hasSearchQuery = rawQuery.length > 0;
     const filterInv = currentUser.inventory || {};
 
-    let filtered = combinedDexPool.filter(mon => {
+    let filtered = dedupedDexPool.filter(mon => {
       const numId = Number(mon.id);
       const isGiant = isGiantMonsterId(numId);
       const baseId = isGiant ? toBaseMonsterId(numId) : Math.floor(numId);
@@ -11309,8 +11521,13 @@ if (typeof getMapsByUnitName === 'function') {
     currentUser.inventory.friendship = ownFriend;
     localStorage.setItem(`pkm_partner_${currentUser.student_id}`, String(numPartner));
 
-    const partnerMon = monsterPool.find(m => Number(m.id) === Math.floor(numPartner));
-    const pName = partnerMon ? partnerMon.name : "포켓몬";
+    const pBaseId = (typeof toBaseMonsterId === 'function') ? toBaseMonsterId(numPartner) : Math.floor(numPartner);
+    const partnerMon = monsterPool.find(m => Number(m.id) === numPartner || Number(m.id) === pBaseId);
+    const pName = partnerMon
+      ? ((typeof getCanonicalMonsterDisplayName === 'function')
+        ? getCanonicalMonsterDisplayName(numPartner, partnerMon.name)
+        : String(partnerMon.name || '포켓몬'))
+      : "포켓몬";
 
     playRetroSound('fanfare');
     showToast(`👑 [${pName}]이(가) 나의 대표 파트너 포켓몬으로 지정되었습니다! (❤️${ownFriend}/${maxFriend})`);
@@ -11565,11 +11782,7 @@ const CLIENT_VERSION = "2026.12.07.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
           return [];
         }
 
-        if (worldData && worldData.shop && worldData.shop.length > 0) {
-          const sheetIds = new Set(worldData.shop.map(s => String(s.item_id || '').trim()));
-          const defaultEggs = DEFAULT_SHOP_ITEMS.filter(d => d.item_id.startsWith('egg_') && !sheetIds.has(d.item_id));
-          shopPool = [...defaultEggs, ...worldData.shop]; // 🌟 시트 상점 품목 + 알 통합 (부화기는 NPC 전용)
-        }
+        shopPool = [...DEFAULT_SHOP_ITEMS];
 
         let isFreshSheetUser = false;
 
@@ -11665,6 +11878,10 @@ const CLIENT_VERSION = "2026.12.07.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
               if (pos.y !== undefined) targetY = pos.y;
             } catch(e) {}
           }
+        }
+
+        if (typeof normalizeUserMonData === 'function') {
+          normalizeUserMonData(currentUser);
         }
 
         // 🌟 [핵심] 실제 타일(grid)이 존재하는 맵인지 철저히 검증 (비어 있거나 없으면 무조건 grass로 복구)
@@ -11787,55 +12004,84 @@ const CLIENT_VERSION = "2026.12.07.v1"; // 👈 GAS의 LATEST_CLIENT_VERSION과 
  if (res && res.status === 'success') {
  applyServerForcedZoneUpdate(res.forced_question_zone);
  if (Array.isArray(res.captured_ids)) {
- let addedNew = false;
+ const normKeyFn = (typeof normalizeMonKey === 'function')
+ ? normalizeMonKey
+ : (raw => {
+ const n = Number(raw);
+ if (!Number.isFinite(n) || n <= 0) return null;
+ const r = Number(n.toFixed(1));
+ return Number.isInteger(r) ? String(r) : r.toFixed(1);
+ });
+ const prevIdsJson = JSON.stringify((currentUser.captured_ids || []).map(x => Number(normKeyFn(x))).filter(Boolean));
+ const prevInvJson = JSON.stringify(currentUser.inventory || {});
  let monChanged = false;
- const serverIds = res.captured_ids.map(Number).filter(n => Number.isFinite(n) && n > 0);
+
+ const serverIds = res.captured_ids
+ .map(rawId => normKeyFn(rawId))
+ .filter(k => k !== null)
+ .map(Number);
  serverIds.forEach(numId => {
- if (!currentUser.captured_ids.some(x => Number(x) === numId)) {
+ if (!currentUser.captured_ids.some(x => Number(normKeyFn(x)) === numId)) {
  currentUser.captured_ids.push(numId);
- addedNew = true;
  }
  });
+
  if (res.mon_records && typeof res.mon_records === 'object') {
  if (!currentUser.inventory) currentUser.inventory = {};
  const mr = res.mon_records;
  if (Array.isArray(mr.shinies)) {
- const prevShinies = (currentUser.inventory.shinies || []).map(Number);
- const sSet = new Set([...prevShinies, ...mr.shinies.map(Number)]);
- if (sSet.size !== prevShinies.length) monChanged = true;
- currentUser.inventory.shinies = [...sSet];
+ const prevShinies = (currentUser.inventory.shinies || []).map(normKeyFn).filter(Boolean).map(Number);
+ const nextShinies = mr.shinies.map(normKeyFn).filter(Boolean).map(Number);
+ currentUser.inventory.shinies = Array.from(new Set([...prevShinies, ...nextShinies]));
  }
  if (mr.giant_shinies && typeof mr.giant_shinies === 'object') {
- const prevGiantJson = JSON.stringify(currentUser.inventory.giant_shinies || {});
  const nextGiant = Object.assign({}, currentUser.inventory.giant_shinies || {}, mr.giant_shinies);
- if (JSON.stringify(nextGiant) !== prevGiantJson) monChanged = true;
  currentUser.inventory.giant_shinies = nextGiant;
  }
  if (mr.stars && typeof mr.stars === 'object') {
- const prevStarsJson = JSON.stringify(currentUser.inventory.stars || {});
  const nextStars = Object.assign({}, currentUser.inventory.stars || {}, mr.stars);
- if (JSON.stringify(nextStars) !== prevStarsJson) monChanged = true;
  currentUser.inventory.stars = nextStars;
  }
  if (mr.upgrades && typeof mr.upgrades === 'object') {
- const prevUpgJson = JSON.stringify(currentUser.inventory.upgrades || {});
- const nextUpg = Object.assign({}, currentUser.inventory.upgrades || {}, mr.upgrades);
- if (JSON.stringify(nextUpg) !== prevUpgJson) monChanged = true;
+ const prevUpg = currentUser.inventory.upgrades || {};
+ const nextUpg = Object.assign({}, prevUpg);
+ Object.entries(mr.upgrades).forEach(([k, v]) => {
+ const nk = normKeyFn(k);
+ if (nk === null) return;
+ nextUpg[nk] = Math.max(Number(nextUpg[nk]) || 0, Number(v) || 0);
+ });
  currentUser.inventory.upgrades = nextUpg;
  }
+ if (mr.mon_friendship && typeof mr.mon_friendship === 'object') {
+ const prevFriend = currentUser.inventory.mon_friendship || {};
+ const nextFriend = Object.assign({}, prevFriend);
+ Object.entries(mr.mon_friendship).forEach(([k, v]) => {
+ const nk = normKeyFn(k);
+ if (nk === null) return;
+ nextFriend[nk] = Math.max(Number(nextFriend[nk]) || 0, Number(v) || 0);
+ });
+ currentUser.inventory.mon_friendship = nextFriend;
+ }
  if (Array.isArray(mr.purified)) {
- const prevPurified = (currentUser.inventory.purified || []).map(String);
- const pSet = new Set([...prevPurified, ...mr.purified.map(String)]);
- if (pSet.size !== prevPurified.length) monChanged = true;
- currentUser.inventory.purified = [...pSet];
+ const prevPurified = (currentUser.inventory.purified || []).map(normKeyFn).filter(Boolean);
+ const nextPurified = mr.purified.map(normKeyFn).filter(Boolean);
+ currentUser.inventory.purified = Array.from(new Set([...prevPurified, ...nextPurified]));
  }
  }
+
  if (res.q_stats && typeof res.q_stats === 'object') {
- const prevQJson = JSON.stringify(currentUser.inventory.q_stats || {});
- const nextQ = Object.assign({}, currentUser.inventory.q_stats || {}, res.q_stats);
- if (JSON.stringify(nextQ) !== prevQJson) monChanged = true;
- currentUser.inventory.q_stats = nextQ;
+ currentUser.inventory.q_stats = Object.assign({}, currentUser.inventory.q_stats || {}, res.q_stats);
  }
+
+ if (typeof normalizeUserMonData === 'function') {
+ normalizeUserMonData(currentUser);
+ }
+
+ const nextIdsJson = JSON.stringify(currentUser.captured_ids || []);
+ const nextInvJson = JSON.stringify(currentUser.inventory || {});
+ const addedNew = (nextIdsJson !== prevIdsJson);
+ monChanged = (nextInvJson !== prevInvJson);
+
  if (addedNew || monChanged) {
  if (typeof cachedLeaderboardData !== 'undefined') cachedLeaderboardData = null;
  localStorage.setItem(`pkm_inv_${currentUser.student_id}`, JSON.stringify(currentUser.inventory || {}));
@@ -12540,15 +12786,26 @@ function openBadgeStatusModal() {
   // 🌟 상점 & 인벤토리 시스템 엔진
   // =======================================================
   const DEFAULT_SHOP_ITEMS = [
-    { item_id: "skate", name: "🛼 롤러스케이트", icon: "🛼", price: 80, desc: "가방에서 착용/해제할 수 있으며 필드 이동 속도가 빨라집니다.", usable_in: "field" },
-    { item_id: "masterball", name: "마스터볼 (1일 1개)", icon: "🟣", price: 200, desc: "배틀 시 즉시 100% 포획합니다. (하루 1개 한정 · 배율 보너스 미적용)", usable_in: "battle" },
-    { item_id: "sweet_scent", name: "달콤한꿀", icon: "🍯", price: 12, desc: "다음 4회 야생 조우까지 걸을 때마다 포켓몬과 만납니다.", usable_in: "field" },
-    { item_id: "fever_incense", name: "무지개향로", icon: "✨", price: 20, desc: "다음 4회 야생 배틀 동안 사탕 보너스 및 희귀/전설 출현이 상승합니다.", usable_in: "all" },
-    { item_id: "escape_rope", name: "탈출로프", icon: "🪢", price: 6, desc: "쿨타임 없이 배틀에서 즉시 도망칩니다.", usable_in: "battle" },
-    { item_id: "focus_band", name: "기합의머리띠", icon: "🥋", price: 15, desc: "보유 시 희귀/전설의 연속 오답 도주를 1회 막아줍니다.", usable_in: "passive" },
-    { item_id: "repel", name: "벌레회피스프레이", icon: "🧪", price: 5, desc: "30초간 야생 포켓몬의 출현을 차단합니다.", usable_in: "field" }
+    { item_id: "repel", name: "벌레회피스프레이", icon: "🧪", sprite:"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/repel.png", price: 5, desc: "30초간 야생 포켓몬의 출현을 차단합니다.", usable_in: "field" },
+    { item_id: "escape_rope", name: "탈출로프", icon: "🪢", sprite: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/escape-rope.png", price: 6, desc: "쿨타임 없이 배틀에서 즉시 도망칩니다.", usable_in: "battle" },
+    { item_id: "sweet_scent", name: "달콤한꿀", icon: "🍯", sprite: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/honey.png", price: 12, desc: "다음 4회 야생 조우까지 걸을 때마다 포켓몬과 만납니다.", usable_in: "field" },
+    { item_id: "focus_band", name: "기합의머리띠", icon: "🥋", sprite:"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/focus-band.png", price: 15, desc: "보유 시 희귀/전설의 연속 오답 도주를 1회 막아줍니다.", usable_in: "passive" },
+    { item_id: "fever_incense", name: "무지개향로", icon: "✨", sprite: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/odd-incense.png", price: 20, desc: "다음 4회 야생 배틀 동안 사탕 보너스 및 희귀/전설 출현이 상승합니다.", usable_in: "all" },
+    { item_id: "instant_purify_charm", name: "🔮 즉석 정화 부적", icon: "🔮", price: 25, desc: "정화 대기 그림자 포켓몬의 남은 100보 걷기를 즉시 0으로 완료합니다.", usable_in: "field" },
+    { item_id: "unowned_compass", name: "🧭 미수집 추적 나침반", icon: "🧭", price: 50, desc: "현재 맵의 미수집 포켓몬을 우선 조우하도록 추적합니다.", usable_in: "field" },
+    { item_id: "skate", name: "🛼 롤러스케이트", icon: "🛼", sprite:"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/roller-skates.png", price: 80, desc: "가방에서 착용/해제할 수 있으며 필드 이동 속도가 빨라집니다.", usable_in: "field" },
+    { item_id: "egg_green", name: "🥚 초록 알", icon: "🥚", sprite: "egg_green.png", price: 100, desc: "정답 10개를 채우면 아기 포켓몬이 부화합니다.", usable_in: "all" },
+    { item_id: "egg_blue", name: "🥚 파랑 알", icon: "🥚", sprite: "egg_blue.png", price: 200, desc: "정답 20개를 채우면 스타팅 포켓몬이 부화합니다.", usable_in: "all" },
+    { item_id: "egg_purple", name: "🥚 보라 알", icon: "🥚", sprite: "egg_purple.png", price: 300, desc: "정답 30개를 채우면 600족·준전설이 부화합니다.", usable_in: "all" },
+    { item_id: "egg_mystic", name: "🥚 신비한 알", icon: "🥚", sprite: "egg_mystic.png", price: 500, desc: "정답 50개를 채우면 환상·전설 포켓몬이 부화합니다.", usable_in: "all" },
+    { item_id: "masterball", name: "마스터볼 (1일 1개)", icon: "🟣", sprite:"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/master-ball.png", price: 200, desc: "배틀 시 즉시 100% 포획합니다. (하루 1개 한정 · 배율 보너스 미적용)", usable_in: "battle" },
+    { item_id: "shiny_potion_1", name: "금색 변색물약", icon: "💛", price: 150, desc: "대표 파트너를 [금색] 이로치로 변화시킵니다. (구매 시 가격 상승)", usable_in: "field" },
+    { item_id: "shiny_potion_2", name: "알비노 변색물약", icon: "🤍", price: 150, desc: "대표 파트너를 [알비노] 이로치로 변화시킵니다. (구매 시 가격 상승)", usable_in: "field" },
+    { item_id: "shiny_potion_3", name: "에메랄드 변색물약", icon: "💚", price: 150, desc: "대표 파트너를 [에메랄드] 이로치로 변화시킵니다. (구매 시 가격 상승)", usable_in: "field" },
+    { item_id: "shiny_potion_4", name: "루비 변색물약", icon: "❤️", price: 150, desc: "대표 파트너를 [루비] 이로치로 변화시킵니다. (구매 시 가격 상승)", usable_in: "field" },
+    { item_id: "shiny_potion_5", name: "다크 변색물약", icon: "💜", price: 150, desc: "대표 파트너를 [다크] 이로치로 변화시킵니다. (구매 시 가격 상승)", usable_in: "field" }
   ];
-  let shopPool = DEFAULT_SHOP_ITEMS;
+  let shopPool = [...DEFAULT_SHOP_ITEMS];
 
   // 🌟 알 & 부화기 전용 스프라이트 통합 매핑 테이블 (상점 & 가방 공용)
   const EGG_SPRITE_DEFS = {
@@ -12580,7 +12837,13 @@ function openBadgeStatusModal() {
       upgrade_ticket_3: { name: "⬆️ +3강 강화권", icon: "⬆️", desc: "가방에서 선택한 보유 포켓몬의 강화를 +3 올립니다. (최대 +5강)", usable_in: "field" },
       ticket_normal: { name: "⚪ 일반 포켓몬 교환권", icon: "⚪", desc: "지정한 일반 포켓몬을 동일 등급 랜덤 포켓몬으로 교환합니다. (강화·별 승계)", usable_in: "field" },
       ticket_rare: { name: "🔵 희귀 포켓몬 교환권", icon: "🔵", desc: "지정한 희귀 포켓몬을 동일 등급 랜덤 포켓몬으로 교환합니다. (강화·별 승계)", usable_in: "field" },
-      ticket_legendary: { name: "🟡 전설 포켓몬 교환권", icon: "🟡", desc: "지정한 전설 포켓몬을 동일 등급 랜덤 포켓몬으로 교환합니다. (강화·별 승계)", usable_in: "field" }
+      ticket_legendary: { name: "🟡 전설 포켓몬 교환권", icon: "🟡", desc: "지정한 전설 포켓몬을 동일 등급 랜덤 포켓몬으로 교환합니다. (강화·별 승계)", usable_in: "field" },
+      instant_purify_charm: { name: "🔮 즉석 정화 부적", icon: "🔮", desc: "정화 대기 그림자 포켓몬의 남은 100보 걷기를 즉시 0으로 완료합니다.", usable_in: "field" },
+      gene_evo_stone: { name: "🧬 유전자 진화석", icon: "🧬", desc: "진화 사탕(1차 20 / 2차 60)을 소모하고 동행 정답 수 조건을 면제해 즉시 진화합니다.", usable_in: "field" },
+      shiny_dye_selector: { name: "🎨 이로치 도료 선택권", icon: "🎨", desc: "5종 이로치(.1~.5) 중 원하는 변색을 직접 골라 대상 포켓몬에 적용합니다.", usable_in: "field" },
+      unowned_compass: { name: "🧭 미수집 추적 나침반", icon: "🧭", desc: "현재 맵 출현 몬스터 중 미수집 개체를 우선 조우하도록 활성화합니다.", usable_in: "field" },
+      scout_ticket: { name: "🎯 지정 포켓몬 스카우트권", icon: "🎯", desc: "일반·희귀 미보유 개체는 즉시 등록, 전설은 전체 평균 정답률 확률(1성·소모)로 도전합니다.", usable_in: "field" },
+      special_100k_ticket: { name: "🌟 100K 특수·거다이 소환권", icon: "🌟", desc: "100,000+ 특수·거다이 개체를 예약해 다음 야생 조우 1회에 등장시킵니다.", usable_in: "field" }
     };
 
   // 🌟 BP 명예상점 전용 상품 10종 카탈로그
@@ -12601,13 +12864,17 @@ function openBadgeStatusModal() {
   // 🌟 정화·약점특훈·일일풀이(10제+60%+)·7일출석 전용 코인(study_coins) 상점 카탈로그
   const STUDY_SHOP_ITEMS = [
     { item_id: "upgrade_ticket_1", name: "⬆️ +1강 강화권",            icon: "⬆️", price: 3,  desc: "선택한 보유 포켓몬 강화를 +1 올립니다. (+5강 불가 · 초과 환급 불가)", type: "bag" },
+    { item_id: "ticket_normal",    name: "⚪ 일반 포켓몬 교환권",      icon: "⚪", price: 3,  desc: "보유 일반 포켓몬을 동일 등급 랜덤 개체로 교환합니다. (강화·별 승계)", type: "bag" },
+    { item_id: "scout_ticket",     name: "🎯 지정 포켓몬 스카우트권",  icon: "🎯", price: 5,  desc: "일반·희귀 미보유 즉시 등록 / 전설은 전체 평균 정답률 확률(1성·소모).", type: "bag" },
+    { item_id: "gene_evo_stone",   name: "🧬 유전자 진화석",           icon: "🧬", price: 5,  desc: "진화 사탕 소모 + 파트너 동행 정답 수 조건 면제 즉시 진화.", type: "bag" },
     { item_id: "upgrade_ticket_2", name: "⬆️ +2강 강화권",            icon: "⬆️", price: 6,  desc: "선택한 보유 포켓몬 강화를 +2 올립니다. (+5강 불가 · 초과 환급 불가)", type: "bag" },
+    { item_id: "bp_shiny_ticket",  name: "🎨 이로치 변경권",           icon: "💎", price: 6,  desc: "대표 파트너(거대 포함)를 랜덤 이로치로 변색시킵니다.", type: "bag" },
+    { item_id: "ticket_rare",      name: "🔵 희귀 포켓몬 교환권",      icon: "🔵", price: 7,  desc: "보유 희귀 포켓몬을 동일 등급 랜덤 개체로 교환합니다. (강화·별 승계)", type: "bag" },
     { item_id: "upgrade_ticket_3", name: "⬆️ +3강 강화권",            icon: "⬆️", price: 9,  desc: "선택한 보유 포켓몬 강화를 +3 올립니다. (+5강 불가 · 초과 환급 불가)", type: "bag" },
-    { item_id: "ticket_normal",    name: "⚪ 일반 포켓몬 교환권",      icon: "⚪", price: 4,  desc: "보유 일반 포켓몬을 동일 등급 랜덤 개체로 교환합니다. (강화·별 승계)", type: "bag" },
-    { item_id: "ticket_rare",      name: "🔵 희귀 포켓몬 교환권",      icon: "🔵", price: 8,  desc: "보유 희귀 포켓몬을 동일 등급 랜덤 개체로 교환합니다. (강화·별 승계)", type: "bag" },
-    { item_id: "ticket_legendary", name: "🟡 전설 포켓몬 교환권",      icon: "🟡", price: 15, desc: "보유 전설 포켓몬을 동일 등급 랜덤 개체로 교환합니다. (강화·별 승계)", type: "bag" },
-    { item_id: "bp_shiny_ticket",  name: "🎨 이로치 변경권",           icon: "💎", price: 7,  desc: "대표 파트너(거대 포함)를 랜덤 이로치로 변색시킵니다.", type: "bag" },
-    { item_id: "giant_shiny_potion",name: "👑 거대 포켓몬 광택제",     icon: "👑", price: 12, desc: "대표 거대 포켓몬을 랜덤 이로치로 변색시킵니다.", type: "bag" }
+    { item_id: "shiny_dye_selector",name: "🎨 이로치 도료 선택권",     icon: "🎨", price: 10, desc: "5종 이로치(.1~.5) 중 원하는 색상을 선택해 적용합니다.", type: "bag" },
+    { item_id: "giant_shiny_potion",name: "👑 거대 포켓몬 광택제",     icon: "👑", price: 10, desc: "대표 거대 포켓몬을 랜덤 이로치로 변색시킵니다.", type: "bag" },
+    { item_id: "special_100k_ticket",name: "🌟 100K 특수·거다이 소환권",icon: "🌟", price: 12, desc: "100,000+ 개체 선택 후 다음 야생 조우 1회에 확정 등장시킵니다.", type: "bag" },
+    { item_id: "ticket_legendary", name: "🟡 전설 포켓몬 교환권",      icon: "🟡", price: 15, desc: "보유 전설 포켓몬을 동일 등급 랜덤 개체로 교환합니다. (강화·별 승계)", type: "bag" }
   ];
 
   let currentShopTab = 'candy';
@@ -12733,22 +13000,10 @@ function openBadgeStatusModal() {
     }
 
     const todayStr = (typeof getKSTDateStr === 'function') ? getKSTDateStr() : new Date().toISOString().slice(0, 10);
-    const poolList = Array.isArray(shopPool) ? shopPool : [];
-
-    // 시트 Shop 탭에 currency === 'bp' 행이 있으면 기본 목록과 병합
-    const sheetBpMap = {};
-    poolList.forEach(s => {
-      if (String(s.currency || '').toLowerCase().trim() === 'bp') {
-        sheetBpMap[String(s.item_id).trim()] = s;
-      }
-    });
+    const poolList = Array.isArray(shopPool) ? shopPool : [...DEFAULT_SHOP_ITEMS];
 
     if (currentShopTab === 'bp') {
-      const mergedBpItems = BP_SHOP_ITEMS.map(baseItem => ({
-        ...baseItem,
-        ...(sheetBpMap[baseItem.item_id] || {})
-      }));
-      mergedBpItems.forEach(item => {
+      BP_SHOP_ITEMS.forEach(item => {
           const isUnlocked =
             (item.item_id === 'bp_aura_gold' && inv.aura_gold_unlocked) ||
             (item.item_id === 'bp_aura_rainbow' && inv.aura_rainbow_unlocked) ||
@@ -12963,12 +13218,14 @@ function openBadgeStatusModal() {
       currentUser.inventory = {};
     }
 
-    // 🌟 시스템 내부 숫자 변수(친밀도, 최고콤보, 부화기 진행도, 배틀 버프 잔여횟수, 걸음수, BP 기록 등)는 가방 목록에서 제외
+    // 🌟 시스템 내부 통계/상태 키는 가방 목록에서 제외 (신규 6종 아이템 키는 노출 허용)
     const sysNumKeys = [
       'friendship', 'max_combo', 'egg_progress', 'egg_max',
       'evolve_count', 'buy_count', 'walk_steps', 'hatch_count',
       'battle_fever_left', 'battle_honey_left', 'partner_id', 'skate_active',
-      'bp', 'bt_best_streak', 'shiny_buy_cnt', 'giant_shiny_buy_cnt', 'rainbow_incense', 'streak_days', 'daily_solves', 'daily_corrects', 'study_coins'
+      'bp', 'bt_best_streak', 'shiny_buy_cnt', 'giant_shiny_buy_cnt',
+      'rainbow_incense', 'streak_days', 'daily_solves', 'daily_corrects',
+      'study_coins', 'daily_drill_count', 'unowned_compass_active', 'reserved_100k_id'
     ];
     const ownedKeys = Object.keys(currentUser.inventory || {}).filter(
       k => !sysNumKeys.includes(k) && typeof currentUser.inventory[k] === 'number' && currentUser.inventory[k] > 0
@@ -13043,6 +13300,25 @@ function openBadgeStatusModal() {
         } else if (k.startsWith('egg_') || k === 'mystic_egg') {
           btnText = '부화기에 넣기';
           extraStyle = 'background:#2a9d8f; color:#fff;';
+        } else if (k === 'instant_purify_charm') {
+          btnText = '즉시 정화준비';
+          extraStyle = 'background:#7209b7; color:#fff; font-weight:bold;';
+        } else if (k === 'gene_evo_stone') {
+          btnText = '진화석 사용';
+          extraStyle = 'background:#0ca678; color:#fff; font-weight:bold;';
+        } else if (k === 'shiny_dye_selector') {
+          btnText = '이로치 선택';
+          extraStyle = 'background:#f59f00; color:#111; font-weight:bold;';
+        } else if (k === 'unowned_compass') {
+          const isCompOn = !!currentUser.inventory.unowned_compass_active;
+          btnText = isCompOn ? '🧭 추적중' : '추적 활성화';
+          extraStyle = isCompOn ? 'background:#06d6a0; color:#111; font-weight:bold;' : 'background:#2a9d8f; color:#fff; font-weight:bold;';
+        } else if (k === 'scout_ticket') {
+          btnText = '스카우트 선택';
+          extraStyle = 'background:#3a86ff; color:#fff; font-weight:bold;';
+        } else if (k === 'special_100k_ticket') {
+          btnText = '100K 소환선택';
+          extraStyle = 'background:#9d4edd; color:#fff; font-weight:bold;';
         } else if (String(k).startsWith('upgrade_ticket_')) {
           btnText = '강화 대상 선택';
           extraStyle = 'background:#e63946; color:#fff; font-weight:bold;';
@@ -13133,6 +13409,81 @@ function openBadgeStatusModal() {
       saveGameData();
       closeBagModal();
       showToast(`✨ 대표 파트너가 [${randVar.prefix}] 이로치로 변색되었습니다!`);
+      return;
+    }
+
+    // 🌟 1. 즉석 정화 부적: 그림자(0성) 포켓몬 남은 100보 걷기 즉시 완료 처리
+    if (itemId === 'instant_purify_charm') {
+      if (battleState.active) { showToast("필드에서만 사용할 수 있습니다!"); return; }
+      const shadows = (currentUser.inventory && currentUser.inventory.shadows) || {};
+      const shadowIds = Object.keys(shadows);
+      if (shadowIds.length === 0) {
+        playRetroSound('wrong');
+        showToast("🔮 현재 정화 대기 중인 그림자 포켓몬이 없습니다!");
+        return;
+      }
+      shadowIds.forEach(sid => {
+        if (shadows[sid] && typeof shadows[sid] === 'object') {
+          shadows[sid].steps_walked = 100;
+        }
+      });
+      currentUser.inventory.instant_purify_charm--;
+      if (typeof updateShadowBadgeCount === 'function') updateShadowBadgeCount();
+      playRetroSound('fanfare');
+      updateHud();
+      saveGameData();
+      closeBagModal();
+      openPokegear('purify');
+      showToast("🔮 즉석 정화 부적 발동! 그림자 포켓몬 걷기 카운터가 100/100보로 완료되었습니다!");
+      return;
+    }
+
+    // 🌟 2. 유전자 진화석: 동행 정답 수 조건 면제 + 진화 사탕 소모 즉시 진화
+    if (itemId === 'gene_evo_stone') {
+      if (battleState.active) { showToast("필드에서만 사용할 수 있습니다!"); return; }
+      openGeneEvoStoneModal();
+      return;
+    }
+
+    // 🌟 3. 이로치 도료 선택권: 5종 이로치(.1~.5) 중 직접 선택 적용
+    if (itemId === 'shiny_dye_selector') {
+      if (battleState.active) { showToast("필드에서만 사용할 수 있습니다!"); return; }
+      openShinyDyeModal();
+      return;
+    }
+
+    // 🌟 4. 미수집 추적 나침반: 현재 맵 미수집 개체 0마리면 미차감 중단, 있으면 우선 스폰 활성화
+    if (itemId === 'unowned_compass') {
+      if (battleState.active) { showToast("필드에서만 사용할 수 있습니다!"); return; }
+      const mapObj = GOLD_MAPS[currentMapId] || GOLD_MAPS['grass'];
+      const mapBiome = (mapObj && mapObj.biome) || 'grass';
+      const unownedList = getCurrentMapUnownedMonsters(currentMapId, mapBiome);
+      if (unownedList.length === 0) {
+        playRetroSound('wrong');
+        showToast("🧭 현재 맵에서 출현하는 미수집 포켓몬이 없습니다! (부적 미차감)");
+        return;
+      }
+      currentUser.inventory.unowned_compass--;
+      currentUser.inventory.unowned_compass_active = true;
+      playRetroSound('fanfare');
+      updateHud();
+      saveGameData();
+      closeBagModal();
+      showToast(`🧭 미수집 추적 나침반 활성화! (현재 맵 미수집 ${unownedList.length}종 우선 조우)`);
+      return;
+    }
+
+    // 🌟 5. 지정 포켓몬 스카우트권: 일반·희귀 미보유 즉시 등록 / 전설은 전체 평균 정답률 확률(1성·소모)
+    if (itemId === 'scout_ticket') {
+      if (battleState.active) { showToast("필드에서만 사용할 수 있습니다!"); return; }
+      openScoutTicketModal();
+      return;
+    }
+
+    // 🌟 6. 100K 특수·거다이 소환권: 100,000+ 개체 선택 후 다음 야생 조우 1회에 확정 등장
+    if (itemId === 'special_100k_ticket') {
+      if (battleState.active) { showToast("필드에서만 사용할 수 있습니다!"); return; }
+      openSpecial100kModal();
       return;
     }
 
@@ -13706,6 +14057,321 @@ function openBadgeStatusModal() {
       </div>
     `;
     modal.style.display = 'flex';
+  }
+
+  function getCurrentMapUnownedMonsters(mapId, biomeType) {
+    const wildPool = (Array.isArray(monsterPool) ? monsterPool : []).filter(m => {
+      const mMap = String(m.map_id || '').toLowerCase();
+      const mTier = String(m.tier || '').toLowerCase().trim();
+      return !mMap.includes('egg') && !mMap.includes('gym') && mTier !== 'boss';
+    });
+    let candidates = wildPool.filter(m => hasMapToken(m.map_id, mapId));
+    if (candidates.length === 0 && biomeType) {
+      candidates = wildPool.filter(m => String(m.type || '').toLowerCase().trim() === String(biomeType).toLowerCase().trim());
+    }
+    return candidates.filter(m => !isBaseMonsterCaught(m.id));
+  }
+
+  function openGeneEvoStoneModal() {
+    const modal = ensureTicketActionModal();
+    const box = document.getElementById('ticket-action-box');
+    const inv = currentUser.inventory || {};
+    const isPurifiedList = Array.isArray(inv.purified) ? inv.purified : [];
+
+    const evoCandidates = [];
+    const seen = new Set();
+    (currentUser.captured_ids || []).forEach(rawCid => {
+      const cid = Number(rawCid);
+      if (!Number.isFinite(cid) || cid <= 0 || seen.has(cid)) return;
+      seen.add(cid);
+      if (isGiantMonsterId(cid)) return;
+
+      const baseId = Math.floor(cid);
+      const variant = getShinyVariantById(cid);
+      const baseMon = monsterPool.find(m => Number(m.id) === baseId);
+      if (!baseMon) return;
+      const evoTo = Number(baseMon.evolveTo || baseMon['evolve to'] || baseMon.evolveto || 0);
+      if (!evoTo) return;
+      const nextMon = monsterPool.find(m => Number(m.id) === evoTo);
+      if (!nextMon) return;
+
+      const finalEvoId = variant ? Number((evoTo + variant.code * 0.1).toFixed(1)) : evoTo;
+      if (currentUser.captured_ids.some(x => Number(x) === finalEvoId)) return;
+
+      const isPurified = isPurifiedList.includes(cid);
+      const needCandy = getEvolveCandyCost(baseMon, isPurified);
+      if (needCandy <= 0) return;
+
+      evoCandidates.push({
+        fromId: cid,
+        toId: evoTo,
+        needCandy,
+        fromName: getCanonicalMonsterDisplayName(cid, baseMon.name),
+        toName: getCanonicalMonsterDisplayName(finalEvoId, nextMon.name)
+      });
+    });
+
+    const listHtml = evoCandidates.length === 0
+      ? `<div style="text-align:center; color:#94a3b8; padding:18px 0; font-size:11px;">유전자 진화석으로 진화 가능한 포켓몬이 없습니다.</div>`
+      : evoCandidates.map(item => {
+          const enoughCandy = (Number(currentUser.candy_count) || 0) >= item.needCandy;
+          return `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px; margin-bottom:6px; background:#1c2336; border:1px solid #334155; border-radius:7px;">
+              <div>
+                <div style="font-size:11px; font-weight:bold; color:#fff;">${item.fromName} ➔ <span style="color:#80ed99;">${item.toName}</span></div>
+                <div style="font-size:9px; color:${enoughCandy ? '#ffd166' : '#f87171'};">필요 사탕: ${item.needCandy}개 (보유 ${currentUser.candy_count}개) · 동행 정답 조건 면제</div>
+              </div>
+              <button type="button" ${enoughCandy ? '' : 'disabled'} onclick="executeGeneEvoStone(${item.fromId}, ${item.toId}, ${item.needCandy})"
+                style="padding:5px 9px; font-size:10px; font-weight:bold; border-radius:5px; border:1px solid #0ca678; background:${enoughCandy ? '#0ca678' : '#334155'}; color:#fff; cursor:${enoughCandy ? 'pointer' : 'not-allowed'};">
+                ${enoughCandy ? '즉시 진화' : '사탕 부족'}
+              </button>
+            </div>
+          `;
+        }).join('');
+
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="font-size:13px; font-weight:bold; color:#80ed99;">🧬 유전자 진화석 대상 선택</div>
+        <button type="button" onclick="closeTicketActionModal()" style="background:#334155; color:#fff; border:none; border-radius:4px; padding:3px 8px; font-size:10px; cursor:pointer;">닫기</button>
+      </div>
+      <div>${listHtml}</div>
+    `;
+    modal.style.display = 'flex';
+  }
+
+  function executeGeneEvoStone(fromId, toId, needCandy) {
+    const inv = currentUser.inventory || {};
+    if ((Number(inv.gene_evo_stone) || 0) <= 0) return;
+    if ((Number(currentUser.candy_count) || 0) < Number(needCandy)) {
+      showToast(`🍬 진화 사탕(${needCandy}개)이 부족합니다!`);
+      return;
+    }
+    const fromMon = monsterPool.find(m => Number(m.id) === Math.floor(Number(fromId)));
+    const reqSolves = getEvolveReqSolves(fromMon);
+    if (!inv.partner_solves) inv.partner_solves = {};
+    inv.partner_solves[Number(fromId)] = Math.max(Number(inv.partner_solves[Number(fromId)]) || 0, reqSolves);
+    inv.gene_evo_stone--;
+    closeTicketActionModal();
+    closeBagModal();
+    evolvePokemon(fromId, toId, needCandy);
+  }
+
+  function openShinyDyeModal() {
+    const modal = ensureTicketActionModal();
+    const box = document.getElementById('ticket-action-box');
+    const uniqueIds = [...new Set((currentUser.captured_ids || []).map(Number).filter(n => Number.isFinite(n) && n > 0))];
+
+    const targetOptions = uniqueIds.map(id => {
+      const name = getCanonicalMonsterDisplayName(id);
+      const selected = Number(currentUser.partner_id) === id ? 'selected' : '';
+      return `<option value="${id}" ${selected}>${name} (${formatDexNo(id)})</option>`;
+    }).join('');
+
+    const dyeBtns = (SHINY_CONFIG.variants || []).map(v => `
+      <button type="button" onclick="executeShinyDye(${v.code})"
+        style="padding:7px 8px; border-radius:6px; border:1.5px solid #ffd166; background:#1c2336; color:#fff; font-size:10.5px; font-weight:bold; cursor:pointer; text-align:left;">
+        ✨ ${v.prefix} (${v.suffix})
+      </button>
+    `).join('');
+
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="font-size:13px; font-weight:bold; color:#ffd166;">🎨 이로치 도료 선택권</div>
+        <button type="button" onclick="closeTicketActionModal()" style="background:#334155; color:#fff; border:none; border-radius:4px; padding:3px 8px; font-size:10px; cursor:pointer;">닫기</button>
+      </div>
+      <div style="margin-bottom:8px;">
+        <div style="font-size:10px; color:#90e0ef; margin-bottom:4px;">1. 적용할 포켓몬 선택</div>
+        <select id="dye-target-mon-select" style="width:100%; padding:6px 8px; background:#0f172a; color:#fff; border:1px solid #475569; border-radius:5px; font-size:11px;">
+          ${targetOptions}
+        </select>
+      </div>
+      <div style="font-size:10px; color:#90e0ef; margin-bottom:4px;">2. 원하는 이로치 변색 선택</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">${dyeBtns}</div>
+    `;
+    modal.style.display = 'flex';
+  }
+
+  function executeShinyDye(variantCode) {
+    const inv = currentUser.inventory || {};
+    if ((Number(inv.shiny_dye_selector) || 0) <= 0) return;
+    const selEl = document.getElementById('dye-target-mon-select');
+    const srcId = Number(selEl ? selEl.value : currentUser.partner_id);
+    if (!Number.isFinite(srcId) || srcId <= 0) return;
+
+    const vCode = Math.min(5, Math.max(1, Number(variantCode) || 1));
+    const vObj = SHINY_CONFIG.variants.find(v => v.code === vCode) || SHINY_CONFIG.variants[0];
+    const isG = isGiantMonsterId(srcId);
+    const baseId = isG ? toBaseMonsterId(srcId) : Math.floor(srcId);
+    const newId = isG
+      ? Number((Math.floor(srcId) + vCode * 0.1).toFixed(1))
+      : Number((baseId + vCode * 0.1).toFixed(1));
+
+    inv.shiny_dye_selector--;
+    if (isG) {
+      if (!inv.giant_shinies) inv.giant_shinies = {};
+      inv.giant_shinies[Math.floor(srcId)] = vCode;
+    }
+    if (!currentUser.captured_ids.some(c => Number(c) === newId)) {
+      currentUser.captured_ids.push(newId);
+    }
+    if (!Array.isArray(inv.shinies)) inv.shinies = [];
+    if (!inv.shinies.includes(newId)) inv.shinies.push(newId);
+    if (inv.stars && inv.stars[srcId]) {
+      inv.stars[newId] = Math.max(Number(inv.stars[newId]) || 1, Number(inv.stars[srcId]) || 1);
+    }
+    if (inv.upgrades && inv.upgrades[srcId]) {
+      inv.upgrades[newId] = Math.max(Number(inv.upgrades[newId]) || 0, Number(inv.upgrades[srcId]) || 0);
+      if (srcId !== newId) delete inv.upgrades[srcId];
+    }
+    if (Number(currentUser.partner_id) === srcId) {
+      currentUser.partner_id = newId;
+      localStorage.setItem(`pkm_partner_${currentUser.student_id}`, String(newId));
+    }
+
+    closeTicketActionModal();
+    closeBagModal();
+    playRetroSound('fanfare');
+    updateHud();
+    saveGameData();
+    showToast(`🎨 [${vObj.prefix}] 이로치 변색 적용 완료!`);
+  }
+
+  function openScoutTicketModal() {
+    const modal = ensureTicketActionModal();
+    const box = document.getElementById('ticket-action-box');
+    const avgRatio = (typeof getOverallAccuracyRatio === 'function') ? getOverallAccuracyRatio() : 0;
+    const legProbPct = Math.round(avgRatio * 100);
+
+    const pool = (Array.isArray(monsterPool) ? monsterPool : []).filter(m => {
+      const mid = Number(m.id);
+      const t = String(m.tier || 'normal').toLowerCase().trim();
+      return Number.isInteger(mid) && mid >= 1 && mid < 10000 && t !== 'boss';
+    });
+
+    const unownedNormalRare = pool.filter(m => {
+      const t = String(m.tier || 'normal').toLowerCase().trim();
+      return (t === 'normal' || t === 'rare' || !t) && !isBaseMonsterCaught(m.id);
+    });
+    const legendaries = pool.filter(m => String(m.tier || '').toLowerCase().trim() === 'legendary');
+
+    const nrHtml = unownedNormalRare.slice(0, 60).map(m => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 7px; background:#1c2336; border-radius:5px; margin-bottom:4px; font-size:10px;">
+        <span>${m.name} <span style="color:#94a3b8;">(${String(m.tier || 'normal').toUpperCase()})</span></span>
+        <button type="button" onclick="executeScoutTicket(${Number(m.id)}, false)" style="padding:3px 8px; background:#2563eb; color:#fff; border:none; border-radius:4px; font-size:9.5px; font-weight:bold; cursor:pointer;">확정 스카우트</button>
+      </div>
+    `).join('');
+
+    const legHtml = legendaries.map(m => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 7px; background:#261828; border:1px solid #ff758f; border-radius:5px; margin-bottom:4px; font-size:10px;">
+        <span>${m.name} <span style="color:#ffd166;">(전설 · 확률 ${legProbPct}%)</span></span>
+        <button type="button" onclick="executeScoutTicket(${Number(m.id)}, true)" style="padding:3px 8px; background:#d90429; color:#fff; border:none; border-radius:4px; font-size:9.5px; font-weight:bold; cursor:pointer;">도전 (${legProbPct}%)</button>
+      </div>
+    `).join('');
+
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="font-size:13px; font-weight:bold; color:#ffd166;">🎯 지정 포켓몬 스카우트권</div>
+        <button type="button" onclick="closeTicketActionModal()" style="background:#334155; color:#fff; border:none; border-radius:4px; padding:3px 8px; font-size:10px; cursor:pointer;">닫기</button>
+      </div>
+      <div style="font-size:9.5px; color:#cbd5e1; background:#0f172a; padding:7px 8px; border-radius:6px; margin-bottom:8px; line-height:1.45;">
+        • <b>일반·희귀 미보유:</b> 확정 등록 (1장 소모)<br>
+        • <b>전설 등급:</b> 전체 단원 평균 정답률(<b>${legProbPct}%</b>) 확률 판정 · 성패 무관 1장 소모 · 성공 시 <b>1성(★☆☆)</b> 등록
+      </div>
+      <div style="font-size:10.5px; font-weight:bold; color:#90e0ef; margin-bottom:4px;">미보유 일반·희귀</div>
+      <div style="max-height:140px; overflow-y:auto; margin-bottom:8px;">${nrHtml || '<div style="font-size:10px; color:#94a3b8;">미보유 일반·희귀가 없습니다.</div>'}</div>
+      <div style="font-size:10.5px; font-weight:bold; color:#ffccd5; margin-bottom:4px;">전설 등급 (확률 ${legProbPct}%)</div>
+      <div style="max-height:140px; overflow-y:auto;">${legHtml}</div>
+    `;
+    modal.style.display = 'flex';
+  }
+
+  function executeScoutTicket(targetId, isLegendary) {
+    const inv = currentUser.inventory || {};
+    if ((Number(inv.scout_ticket) || 0) <= 0) return;
+    const monId = Number(targetId);
+    const monObj = monsterPool.find(m => Number(m.id) === monId);
+    const monName = monObj ? monObj.name : `No.${monId}`;
+
+    inv.scout_ticket--;
+
+    if (!isLegendary) {
+      if (!currentUser.captured_ids.some(c => Number(c) === monId)) {
+        currentUser.captured_ids.push(monId);
+      }
+      if (!inv.stars) inv.stars = {};
+      if (!inv.stars[monId]) inv.stars[monId] = 1;
+      closeTicketActionModal();
+      closeBagModal();
+      playRetroSound('fanfare');
+      updateHud();
+      saveGameData();
+      showToast(`🎯 [${monName}] 스카우트 성공! 도감에 등록되었습니다.`);
+      return;
+    }
+
+    const prob = (typeof getOverallAccuracyRatio === 'function') ? getOverallAccuracyRatio() : 0;
+    const isSuccess = Math.random() < prob;
+    if (isSuccess) {
+      if (!currentUser.captured_ids.some(c => Number(c) === monId)) {
+        currentUser.captured_ids.push(monId);
+      }
+      if (!inv.stars) inv.stars = {};
+      inv.stars[monId] = 1;
+      playRetroSound('fanfare');
+      showToast(`🎉 전설 스카우트 성공! [${monName}] ★☆☆(1성) 등록!`);
+    } else {
+      playRetroSound('wrong');
+      showToast(`💨 전설 [${monName}] 스카우트에 실패했습니다... (티켓 1장 소모)`);
+    }
+
+    closeTicketActionModal();
+    closeBagModal();
+    updateHud();
+    saveGameData();
+  }
+
+  function openSpecial100kModal() {
+    const modal = ensureTicketActionModal();
+    const box = document.getElementById('ticket-action-box');
+    const k100Pool = (Array.isArray(monsterPool) ? monsterPool : []).filter(m => Number(m.id) >= SPECIAL_100K_OFFSET);
+
+    const listHtml = k100Pool.length === 0
+      ? `<div style="text-align:center; color:#94a3b8; padding:18px 0; font-size:11px;">100,000번대 특수·거다이 개체가 없습니다.</div>`
+      : k100Pool.slice(0, 80).map(m => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:5px 7px; background:#1c2336; border:1px solid #9d4edd; border-radius:5px; margin-bottom:4px; font-size:10px;">
+            <span>🌟 ${m.name} <span style="color:#e0aaff;">(#${Number(m.id)})</span></span>
+            <button type="button" onclick="executeSpecial100k(${Number(m.id)})" style="padding:3px 8px; background:#7209b7; color:#fff; border:none; border-radius:4px; font-size:9.5px; font-weight:bold; cursor:pointer;">소환 예약</button>
+          </div>
+        `).join('');
+
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="font-size:13px; font-weight:bold; color:#e0aaff;">🌟 100K 특수·거다이 소환권</div>
+        <button type="button" onclick="closeTicketActionModal()" style="background:#334155; color:#fff; border:none; border-radius:4px; padding:3px 8px; font-size:10px; cursor:pointer;">닫기</button>
+      </div>
+      <div style="font-size:9.5px; color:#cbd5e1; background:#0f172a; padding:7px 8px; border-radius:6px; margin-bottom:8px;">
+        선택 확정 시 소환권 1장이 차감되며, <b>다음 야생 조우 1회 발생 시</b> 해당 100K 개체가 등장합니다.
+      </div>
+      <div style="max-height:260px; overflow-y:auto;">${listHtml}</div>
+    `;
+    modal.style.display = 'flex';
+  }
+
+  function executeSpecial100k(target100kId) {
+    const inv = currentUser.inventory || {};
+    if ((Number(inv.special_100k_ticket) || 0) <= 0) return;
+    const monId = Number(target100kId);
+    const monObj = monsterPool.find(m => Number(m.id) === monId);
+    if (!monObj) return;
+
+    inv.special_100k_ticket--;
+    inv.reserved_100k_id = monId;
+    closeTicketActionModal();
+    closeBagModal();
+    playRetroSound('fanfare');
+    updateHud();
+    saveGameData();
+    showToast(`🌟 [${monObj.name}] 소환 예약 완료! 다음 야생 조우 1회에 등장합니다.`);
   }
 
 // =======================================================
