@@ -4258,7 +4258,183 @@ function updateMovement(dt) {
  }
  }
 
-  function isNightTimeKST() {
+ const HEATMAP_RETRY_DAILY_LIMIT = 10;
+ const HEATMAP_RETRY_MIN_ACC = 60;
+
+ function getHeatmapRetryGuardStatus() {
+ if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
+ currentUser.inventory = {};
+ }
+ const inv = currentUser.inventory;
+ const today = getKSTDateStr();
+ if (typeof resetIfNewKstDay === 'function') {
+ resetIfNewKstDay(inv, today);
+ }
+
+ if (inv.heatmap_retry_date !== today) {
+ inv.heatmap_retry_date = today;
+ inv.heatmap_retry_today_count = 0;
+ }
+
+ const todayStat = (inv.daily_day_stats && inv.daily_day_stats[today]) || {};
+ const solves = Number(todayStat.solves !== undefined ? todayStat.solves : inv.daily_solves) || 0;
+ const corrects = Number(todayStat.corrects !== undefined ? todayStat.corrects : inv.daily_corrects) || 0;
+ const accPct = solves > 0 ? Math.round((corrects / solves) * 100) : 0;
+ const usedToday = Number(inv.heatmap_retry_today_count) || 0;
+
+ const accOk = solves > 0 && accPct >= HEATMAP_RETRY_MIN_ACC;
+ const limitOk = usedToday < HEATMAP_RETRY_DAILY_LIMIT;
+
+ return {
+ ok: accOk && limitOk,
+ accOk,
+ limitOk,
+ solves,
+ corrects,
+ accPct,
+ usedToday,
+ limit: HEATMAP_RETRY_DAILY_LIMIT,
+ minAcc: HEATMAP_RETRY_MIN_ACC
+ };
+ }
+
+ const RETRY_COOLDOWN_SOLVES = 5;
+
+ function getTotalSolvedCountForCooldown() {
+ const inv = (currentUser && currentUser.inventory) || {};
+ const qStats = inv.q_stats || {};
+ let total = 0;
+ Object.keys(qStats).forEach(function(k) {
+ const pair = Array.isArray(qStats[k]) ? qStats[k] : [0, 0];
+ total += Number(pair[0]) || 0;
+ });
+ return total;
+ }
+
+ function getQuestionRetryCooldownRemain(qid) {
+ const id = String(qid || '').trim();
+ if (!id) return 0;
+ const inv = (currentUser && currentUser.inventory) || {};
+ const cdMap = inv.retry_cooldown_qids;
+ if (!cdMap || typeof cdMap !== 'object' || !cdMap[id]) return 0;
+ const unlockAt = Number(cdMap[id].unlockAtSolveCount) || 0;
+ const curTotal = getTotalSolvedCountForCooldown();
+ if (curTotal >= unlockAt) {
+ delete cdMap[id];
+ return 0;
+ }
+ return Math.max(1, unlockAt - curTotal);
+ }
+
+ function markQuestionRetryCooldown5(qid) {
+ const id = String(qid || '').trim();
+ if (!id) return 0;
+ if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
+ currentUser.inventory = {};
+ }
+ if (!currentUser.inventory.retry_cooldown_qids || typeof currentUser.inventory.retry_cooldown_qids !== 'object') {
+ currentUser.inventory.retry_cooldown_qids = {};
+ }
+ const curTotal = getTotalSolvedCountForCooldown();
+ const unlockAt = curTotal + RETRY_COOLDOWN_SOLVES;
+ currentUser.inventory.retry_cooldown_qids[id] = {
+ unlockAtSolveCount: unlockAt,
+ setAt: Date.now()
+ };
+ return RETRY_COOLDOWN_SOLVES;
+ }
+
+ function buildWeaknessQuestionObjFromRow(row, fallbackZone) {
+ if (!row || typeof parseSingleQuestionRow !== 'function') return null;
+ const parsed = parseSingleQuestionRow(row);
+ const qid = String(row.qid || row.battle_id || row.id || '').trim();
+ const zone = String(row.zone || row.zone_tag || fallbackZone || 'grass').toLowerCase().trim();
+ const phase = Math.min(3, Math.max(1, Number(row.phase) || 1));
+ const autoChoice = (typeof isChoicePreferredCipherQuestion === 'function')
+ ? isChoicePreferredCipherQuestion(parsed)
+ : false;
+ return {
+ ...parsed,
+ qid: qid,
+ targetZone: zone,
+ phase: phase,
+ sub_topic: row.sub_topic || row.topic || parsed.sub_topic || '',
+ isWeakTarget: true,
+ isHeatmapRetry: true,
+ autoOpenedChoice: autoChoice,
+ _wrongAttempts: 0
+ };
+ }
+
+ function pickNextWeaknessCycleOrSamePhaseQuestion(prevQ) {
+ const prevId = String((prevQ && prevQ.qid) || '').trim();
+ const keepZone = String((prevQ && prevQ.targetZone) || 'grass').toLowerCase().trim();
+ const targetPhase = Math.min(3, Math.max(1, Number(prevQ && prevQ.phase) || 1));
+
+ const inv = (currentUser && currentUser.inventory) || {};
+ const overcomeSet = new Set((Array.isArray(inv.overcome_qids) ? inv.overcome_qids : []).map(function(x) {
+ return String(x).trim();
+ }));
+ if (!Array.isArray(inv.heatmap_cycled_qids)) {
+ inv.heatmap_cycled_qids = [];
+ }
+ const cycledSet = new Set(inv.heatmap_cycled_qids.map(function(x) {
+ return String(x).trim();
+ }));
+
+ if (typeof getStudentWeaknessSummary === 'function') {
+ const summary = getStudentWeaknessSummary();
+ const qList = (summary && Array.isArray(summary.questionList)) ? summary.questionList : [];
+ const candidates = qList.filter(function(item) {
+ const cid = String((item && item.qid) || '').trim();
+ if (!cid || cid === prevId) return false;
+ if (overcomeSet.has(cid)) return false;
+ if (cycledSet.has(cid)) return false;
+ if (getQuestionRetryCooldownRemain(cid) > 0) return false;
+ return !!(item && item.row);
+ });
+
+ if (candidates.length > 0) {
+ const chosen = candidates[0];
+ const chosenId = String(chosen.qid).trim();
+ inv.heatmap_cycled_qids.push(chosenId);
+ return buildWeaknessQuestionObjFromRow(chosen.row, chosen.zone || keepZone);
+ }
+
+ // 약점·정화 탭 목록을 한 바퀴 돌았으면 기록을 초기화하고, 이후 동일 난이도 다른 취약단원 랜덤 출제
+ inv.heatmap_cycled_qids = [];
+ }
+
+ const pool = Array.isArray(battlePool) ? battlePool : [];
+ const samePhaseOtherUnitRows = pool.filter(function(row) {
+ const rid = String((row && (row.qid || row.battle_id || row.id)) || '').trim();
+ const rZone = String((row && (row.zone || row.zone_tag)) || 'grass').toLowerCase().trim();
+ const rPhase = Math.min(3, Math.max(1, Number(row && row.phase) || 1));
+ if (!rid || rid === prevId) return false;
+ if (overcomeSet.has(rid)) return false;
+ if (getQuestionRetryCooldownRemain(rid) > 0) return false;
+ return (rPhase === targetPhase) && (rZone !== keepZone);
+ });
+
+ const fallbackSamePhaseRows = samePhaseOtherUnitRows.length > 0
+ ? samePhaseOtherUnitRows
+ : pool.filter(function(row) {
+ const rid = String((row && (row.qid || row.battle_id || row.id)) || '').trim();
+ const rPhase = Math.min(3, Math.max(1, Number(row && row.phase) || 1));
+ return rid && rid !== prevId && rPhase === targetPhase && getQuestionRetryCooldownRemain(rid) === 0;
+ });
+
+ if (fallbackSamePhaseRows.length > 0) {
+ const randIdx = Math.floor(Math.random() * fallbackSamePhaseRows.length);
+ return buildWeaknessQuestionObjFromRow(fallbackSamePhaseRows[randIdx], keepZone);
+ }
+
+ return (typeof pickSubjectiveWeaknessQuestion === 'function')
+ ? pickSubjectiveWeaknessQuestion()
+ : null;
+ }
+
+ function isNightTimeKST() {
     const hour = getKSTNow().getHours();
     return (hour < 6 || hour >= 18); // 06:00~17:59 낮, 18:00~05:59 밤
   }
@@ -4280,9 +4456,10 @@ function updateMovement(dt) {
 
   // 🌟 [개편] 포켓기어 일일 수학 암호 (1.5초 선잠금 · 3초 오답 대기 · 보기 재셔플 적용)
   let dailyCipherQuestion = null;
-  let dailyCipherPairedOpts = [];
-  let isPgCipherLocked = false;
-  let pgCipherTimer = null;
+ let dailyCipherPairedOpts = [];
+ let isPgCipherLocked = false;
+ let pgCipherTimer = null;
+ let isCipherChoiceMode = false;
 
   function openDailyCipher() {
     openPokegear('cipher');
@@ -4302,56 +4479,75 @@ function updateMovement(dt) {
 
   // 🌟 [개편] 주관식 수식 정규화 (위첨자 ²->^2, 곱셈기호, 루트 괄호 통일)
   function normalizeSubjectiveMathValue(rawStr) {
-    let s = String(rawStr || '').trim();
-    const supRev = { '⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-','ⁿ':'n','ˣ':'x','ʸ':'y' };
-    s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿˣʸ]+/g, m => '^' + m.split('').map(c => supRev[c] || c).join(''));
-    s = s.replace(/\s+/g, '');
-    s = s.replace(/^[a-zA-Z가-힣]+\s*=/, ''); // "x = 3" -> "3"
-    s = s.replace(/×|\*/g, '');
-    s = s.replace(/sqrt\(([^)]+)\)/gi, '√$1');
-    s = s.replace(/√\(([^)]+)\)/g, '√$1');
-    s = s.replace(/^\((.+)\)$/, '$1');
-    return s;
-  }
+ let s = String(rawStr || '').normalize('NFKC').trim();
+ const supRev = { '⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-','ⁿ':'n','ˣ':'x','ʸ':'y' };
+ s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿˣʸ]+/g, m => '^' + m.split('').map(c => supRev[c] || c).join(''));
+ s = s.replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/≠/g, '!=');
+ s = s.replace(/−|–|—/g, '-');
+ s = s.replace(/\s+/g, '');
+ if (!/[<>]=?/.test(s)) {
+ s = s.replace(/^[a-zA-Z가-힣]+\s*=/, ''); // "x = 3" -> "3"
+ }
+ // 곱셈 기호(×, *, 숫자 사이 x/X)를 '*'로 통일 (단, 식에 '='가 포함된 방정식/함수식은 제외)
+ if (!s.includes('=')) {
+ s = s.replace(/×/g, '*').replace(/([0-9)])[xX]([0-9(√π])/g, '$1*$2');
+ }
+ s = s.replace(/sqrt\(([^)]+)\)/gi, '√$1');
+ s = s.replace(/√\(([^)]+)\)/g, '√$1');
+ if (!/[<>]=?/.test(s)) {
+ s = s.replace(/^\((.+)\)$/, '$1');
+ }
+ return s;
+ }
 
-  // 🌟 [개편] 정수·소수·분수 + 루트(√)·파이(π)·거듭제곱(^) 수치 동치 계산기
-  function evalMathNumericValue(str) {
-    let clean = normalizeSubjectiveMathValue(str).toLowerCase();
-    if (!clean) return null;
-    // 문자(x, y, a, b 등)가 포함된 다항식은 수치 평가 제외 (문자식 비교로 처리)
-    if (/[a-z]/.test(clean.replace(/pi/g, ''))) return null;
+ function evalMathNumericValue(str) {
+ let clean = normalizeSubjectiveMathValue(str).toLowerCase();
+ if (!clean) return null;
+ // 문자(y, a, b 등 및 방정식/다항식 x)가 포함된 식은 수치 평가 제외
+ if (/[a-z]/.test(clean.replace(/pi/g, ''))) return null;
 
-    clean = clean.replace(/pi/g, 'π');
-    let expr = clean
-      .replace(/(\d)(√|π)/g, '$1*$2')
-      .replace(/(√\d+(?:\.\d+)?)(π)/g, '$1*$2')
-      .replace(/(π)(√)/g, '$1*$2')
-      .replace(/√(\d+(?:\.\d+)?)/g, 'Math.sqrt($1)')
-      .replace(/π/g, 'Math.PI')
-      .replace(/\^([+-]?\d+)/g, '**($1)');
+ clean = clean.replace(/pi/g, 'π');
+ let expr = clean
+ .replace(/(\d)(√|π)/g, '$1*$2')
+ .replace(/(√\d+(?:\.\d+)?)(π)/g, '$1*$2')
+ .replace(/(π)(√)/g, '$1*$2')
+ .replace(/√(\d+(?:\.\d+)?)/g, 'Math.sqrt($1)')
+ .replace(/π/g, 'Math.PI')
+ .replace(/\^([+-]?\d+)/g, '**($1)');
 
-    if (!/^[0-9+\-*/().MathsqrtPI\s]+$/.test(expr)) return null;
-    try {
-      const val = Function('"use strict"; return (' + expr + ');')();
-      return (typeof val === 'number' && isFinite(val)) ? val : null;
-    } catch (e) {
-      return null;
-    }
-  }
+ if (!/^[0-9+\-*/().MathsqrtPI\s]+$/.test(expr)) return null;
+ try {
+ const val = Function('"use strict"; return (' + expr + ');')();
+ return (typeof val === 'number' && isFinite(val)) ? val : null;
+ } catch (e) {
+ return null;
+ }
+ }
 
-  function isSubjectiveAnswerCorrect(userRaw, correctRaw) {
-    const uNorm = normalizeSubjectiveMathValue(userRaw).toLowerCase();
-    const cNorm = normalizeSubjectiveMathValue(correctRaw).toLowerCase();
-    if (!uNorm || !cNorm) return false;
-    if (uNorm === cNorm) return true;
+ function stripTrailingMathUnit(str) {
+ return String(str || '')
+ .trim()
+ .replace(/(개|명|마리|원|점|개수|가지|쪽|번|회|초|분|시간|일|주|달|년|cm²|cm³|m²|m³|km|m|cm|mm|g|kg|ml|l|°|º|%)$/i, '')
+ .trim();
+ }
 
-    const uNum = evalMathNumericValue(uNorm);
-    const cNum = evalMathNumericValue(cNorm);
-    if (uNum !== null && cNum !== null && Math.abs(uNum - cNum) < 1e-5) {
-      return true;
-    }
-    return false;
-  }
+ function isSubjectiveAnswerCorrect(userRaw, correctRaw) {
+ const uNorm = normalizeSubjectiveMathValue(userRaw).toLowerCase();
+ const cNorm = normalizeSubjectiveMathValue(correctRaw).toLowerCase();
+ if (!uNorm || !cNorm) return false;
+ if (uNorm === cNorm) return true;
+
+ const uStripped = stripTrailingMathUnit(uNorm);
+ const cStripped = stripTrailingMathUnit(cNorm);
+ if (uStripped && cStripped && uStripped === cStripped) return true;
+
+ const uNum = evalMathNumericValue(uNorm) ?? evalMathNumericValue(uStripped);
+ const cNum = evalMathNumericValue(cNorm) ?? evalMathNumericValue(cStripped);
+ if (uNum !== null && cNum !== null && Math.abs(uNum - cNum) < 1e-5) {
+ return true;
+ }
+ return false;
+ }
 
   // 🌟 맵 ID / zone / gym_태그를 Maps 시트의 '단원(unit)' 명칭으로 통합 변환
   function resolveUnitNameByZone(rawZone) {
@@ -4606,21 +4802,25 @@ function updateMovement(dt) {
   }
 
   function pressSubjectivePad(token) {
-    if (isPgCipherLocked) {
-      showToast("⏳ 문제를 먼저 읽어보세요!");
-      return;
-    }
-    const inp = document.getElementById('pg-subj-input');
-    if (!inp) return;
-    if (token === 'CLEAR') {
-      inp.value = '';
-    } else if (token === 'BACK') {
-      inp.value = inp.value.slice(0, -1);
-    } else {
-      if (inp.value.length >= 16) return;
-      inp.value += token;
-    }
-  }
+ const inp = document.getElementById('pg-subj-input');
+ if (!inp) return;
+ const lockBadge = document.getElementById('pg-cipher-lock-msg');
+ if (isPgCipherLocked && !lockBadge) {
+ isPgCipherLocked = false;
+ }
+ if (isPgCipherLocked) {
+ showToast("⏳ 문제를 먼저 읽어보세요!");
+ return;
+ }
+ if (token === 'CLEAR') {
+ inp.value = '';
+ } else if (token === 'BACK') {
+ inp.value = inp.value.slice(0, -1);
+ } else {
+ if (inp.value.length >= 16) return;
+ inp.value += token;
+ }
+ }
 
   function renderPokegearCipher() {
     const box = document.getElementById('pg-cipher-container');
@@ -4639,6 +4839,25 @@ function updateMovement(dt) {
  const isHeatmapRetryMode = !!(dailyCipherQuestion && dailyCipherQuestion.isHeatmapRetry);
  const star3Tr = currentUser.inventory.star3_training;
  const isStar3TrainingMode = !isHeatmapRetryMode && !!(star3Tr && star3Tr.targetId);
+
+ if (isHeatmapRetryMode) {
+ const hmGuard = getHeatmapRetryGuardStatus();
+ if (!hmGuard.ok) {
+ const reasonTitle = !hmGuard.limitOk
+ ? '오늘의 오답 문항 극복 완료! (' + hmGuard.usedToday + '/' + hmGuard.limit + '문제)'
+ : '당일 정답률 ' + hmGuard.minAcc + '% 이상 달성 시 극복 가능';
+ const reasonBody = !hmGuard.limitOk
+ ? '하루 최대 <b>' + hmGuard.limit + '문제</b>까지 오답 극복으로 코인을 획득할 수 있습니다. 내일 00:00(KST)에 초기화됩니다!'
+ : '현재 당일 정답률: <b>' + hmGuard.accPct + '%</b> (' + hmGuard.corrects + '/' + hmGuard.solves + '문제)<br>야생 배틀이나 일일 특훈에서 문제를 풀어 당일 정답률을 <b>' + hmGuard.minAcc + '% 이상</b>으로 끌어올린 뒤 도전하세요!';
+ box.innerHTML =
+ '<div class="pg-quiz-card" style="text-align:center;">' +
+ '<div style="font-size:28px;">' + (!hmGuard.limitOk ? '🏆' : '🛡️') + '</div>' +
+ '<div style="font-size:13px; font-weight:bold; color:#d90429;">' + reasonTitle + '</div>' +
+ '<div style="font-size:10.5px; color:#444; line-height:1.55;">' + reasonBody + '</div>' +
+ '</div>';
+ return;
+ }
+ }
 
  if (!isStar3TrainingMode && !isHeatmapRetryMode && doneCount >= DAILY_LIMIT) {
  box.innerHTML =
@@ -4733,76 +4952,163 @@ function updateMovement(dt) {
 
     isPgCipherLocked = true;
 
-    const cipherHeaderTitle = isStar3TrainingMode
+    const hasChoiceOpts = Array.isArray(q.opts) && q.opts.length >= 2;
+ if (!hasChoiceOpts) isCipherChoiceMode = false;
+
+ if (!dailyCipherPairedOpts || dailyCipherPairedOpts.length === 0 || dailyCipherQuestion._pairedForQid !== (q.qid || qText)) {
+ dailyCipherPairedOpts = hasChoiceOpts ? buildShuffledPgOptions(q) : [];
+ if (dailyCipherQuestion && typeof dailyCipherQuestion === 'object') {
+ dailyCipherQuestion._pairedForQid = q.qid || qText;
+ }
+ }
+
+ const isFreeAutoChoice = !!(q && q.autoOpenedChoice && isCipherChoiceMode);
+ const modeLabel = isCipherChoiceMode ? '보기 선택형' : '주관식 특훈';
+ const autoChoiceTag = isFreeAutoChoice ? ' · 자동 선택형(무료)' : '';
+ const hmTodayNow = (typeof getHeatmapRetryGuardStatus === 'function') ? getHeatmapRetryGuardStatus().usedToday : 0;
+ const cipherHeaderTitle = isStar3TrainingMode
  ? '🎫 3성 특훈 (' + curStreak3 + '/3 연속 정답)'
  : (q.isHeatmapRetry
- ? '🔄 오답 문항 주관식 극복 (상시 도전)'
- : '🔐 주관식 일일 특훈 (' + (doneCount + 1) + '/' + DAILY_LIMIT + '문제)');
- const cipherRewardBadge = isStar3TrainingMode
+ ? '🔄 오답 문항 ' + modeLabel + ' 극복 (' + Math.min(hmTodayNow + 1, HEATMAP_RETRY_DAILY_LIMIT) + '/' + HEATMAP_RETRY_DAILY_LIMIT + ')' + autoChoiceTag
+ : '🔐 ' + modeLabel + ' (' + (doneCount + 1) + '/' + DAILY_LIMIT + '문제)');
+ const baseRewardText = isStar3TrainingMode
  ? '3연속 정답: ★★★ 승급'
  : (q.isHeatmapRetry
  ? '보상: 🪙+1 & 🍬+2 & 🥚+1'
  : '보상: 🍬+2 & 🥚+1');
+ const cipherRewardBadge = (isCipherChoiceMode && !isFreeAutoChoice)
+ ? (baseRewardText + ' (선택형 -1🪙)')
+ : baseRewardText;
+
+ const modeToggleBtnHtml = hasChoiceOpts
+ ? '<button type="button" onclick="toggleCipherInputMode()" style="background:' + (isCipherChoiceMode ? '#334155' : '#0284c7') + '; color:#fff; border:1px solid #111; padding:2px 7px; border-radius:4px; font-size:9.5px; font-weight:bold; cursor:pointer;">' + (isCipherChoiceMode ? (isFreeAutoChoice ? '⌨️ 주관식 전환' : '⌨️ 주관식 복귀') : '🔘 보기 선택형 (🪙 -1)') + '</button>'
+ : '';
+
+ const choiceGridHtml =
+ '<div id="pg-cipher-choice-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:2px;">' +
+ dailyCipherPairedOpts.map(function(opt, idx) {
+ return '<button type="button" class="pg-opt-btn disabled" data-choice-idx="' + idx + '" onclick="submitPokegearCipher(true, ' + idx + ')">🔒 ' + opt.text + '</button>';
+ }).join('') +
+ '</div>';
+
+ const answerInputAreaHtml = isCipherChoiceMode
+ ? choiceGridHtml
+ : ('<div style="display:flex; gap:6px; align-items:center;">' +
+ '<input id="pg-subj-input" type="text" readonly placeholder="아래 키패드로 정답 입력" style="flex:1; padding:7px 10px; font-size:14px; font-weight:bold; text-align:center; border:2px solid #1d3557; border-radius:6px; background:#f8f9fa; color:#111;">' +
+ '<button id="pg-subj-submit-btn" onclick="submitPokegearCipher(false)" disabled style="padding:8px 12px; background:#adb5bd; color:#fff; border:2px solid #111; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer;">제출(✓)</button>' +
+ '</div>' +
+ keypadHtml +
+ '<div style="font-size:9px; color:#6c757d; text-align:center;">※ 분수: <b>3/4</b> · 루트: <b>√2/2</b> · 파이: <b>20π/3</b> · 거듭제곱: <b>2^5</b></div>');
 
  box.innerHTML =
  '<div class="pg-quiz-card" style="gap:7px; min-height:0; overflow-y:auto;">' +
  '<div style="display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:wrap; border-bottom:2px dashed #ddd; padding-bottom:5px;">' +
  '<span style="font-size:11.5px; font-weight:bold; color:#d90429;">' + cipherHeaderTitle + '</span>' +
- '<div style="display:inline-flex; align-items:center; gap:4px;">' +
+ '<div style="display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap;">' +
  '<span style="font-size:9px; background:#ffd166; color:#111; padding:2px 6px; border-radius:4px; font-weight:bold;">' + cipherRewardBadge + '</span>' +
+ modeToggleBtnHtml +
  '<button type="button" onclick="togglePgScratchpad()" style="background:#7209b7; color:#fff; border:1px solid #111; padding:2px 7px; border-radius:4px; font-size:9.5px; font-weight:bold; cursor:pointer;">✏️ 연습장</button>' +
  '</div>' +
  '</div>' +
  '<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
  targetBadge +
  '</div>' +
- '<div style="background:#fffdf7; border:1.5px solid #cbd5e1; border-radius:6px; padding:10px 12px; font-size:13px; font-weight:bold; color:#111827; line-height:1.55; word-break:break-word;">' +
- qText +
+ '<div style="font-size:11.5px; line-height:1.5; color:#111;">' +
+ formatMathText(q.desc || qText) +
+ '<span id="pg-cipher-lock-msg" style="color:#d90429; font-size:10px; font-weight:bold;"> ⏳(2초간 문제를 읽어보세요!)</span>' +
  '</div>' +
- '</div>' +
-        '<div>' + targetBadge + '</div>' +
-        '<div style="font-size:11.5px; line-height:1.5; color:#111;">' +
-          formatMathText(q.desc) +
-          '<span id="pg-cipher-lock-msg" style="color:#d90429; font-size:10px; font-weight:bold;"> ⏳(1.5초간 문제를 읽어보세요!)</span>' +
-        '</div>' +
-        '<div id="pg-cipher-hint-area"></div>' +
-        '<div style="display:flex; gap:6px; align-items:center;">' +
-          '<input id="pg-subj-input" type="text" readonly placeholder="아래 키패드로 정답 입력" style="flex:1; padding:7px 10px; font-size:14px; font-weight:bold; text-align:center; border:2px solid #1d3557; border-radius:6px; background:#f8f9fa; color:#111;">' +
-          '<button id="pg-subj-submit-btn" onclick="submitPokegearCipher()" disabled style="padding:8px 12px; background:#adb5bd; color:#fff; border:2px solid #111; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer;">제출(✓)</button>' +
-        '</div>' +
-        keypadHtml +
-        '<div style="font-size:9px; color:#6c757d; text-align:center;">※ 분수: <b>3/4</b> · 루트: <b>√2/2</b> · 파이: <b>20π/3</b> · 거듭제곱: <b>2^5</b></div>' +
-      '</div>';
+ '<div id="pg-cipher-hint-area"></div>' +
+ answerInputAreaHtml +
+ '</div>';
 
-    pgCipherTimer = setTimeout(function() {
-      isPgCipherLocked = false;
-      const lockMsg = document.getElementById('pg-cipher-lock-msg');
-      if (lockMsg) lockMsg.remove();
-      const subBtn = document.getElementById('pg-subj-submit-btn');
-      if (subBtn) {
-        subBtn.disabled = false;
-        subBtn.style.background = '#e63946';
-      }
-    }, 1500);
+ pgCipherTimer = setTimeout(function() {
+ pgCipherTimer = null;
+ isPgCipherLocked = false;
+ const lockMsg = document.getElementById('pg-cipher-lock-msg');
+ if (lockMsg) lockMsg.remove();
+ const inpEl = document.getElementById('pg-subj-input');
+ if (inpEl) {
+ inpEl.disabled = false;
+ inpEl.style.opacity = '1';
+ }
+ const subBtn = document.getElementById('pg-subj-submit-btn');
+ if (subBtn) {
+ subBtn.disabled = false;
+ subBtn.style.opacity = '1';
+ subBtn.style.background = '#e63946';
+ subBtn.style.cursor = 'pointer';
+ }
+ document.querySelectorAll('#pg-cipher-choice-grid .pg-opt-btn').forEach(function(btn) {
+ const idx = Number(btn.getAttribute('data-choice-idx'));
+ const item = dailyCipherPairedOpts[idx];
+ btn.disabled = false;
+ btn.classList.remove('disabled');
+ btn.style.pointerEvents = 'auto';
+ btn.style.opacity = '1';
+ if (item) btn.innerHTML = '▶ ' + item.text;
+ });
+ }, 2000);
   }
 
-  function submitPokegearCipher() {
-    if (!dailyCipherQuestion) return;
-    if (isPgCipherLocked) {
-      showToast("⏳ 문제를 차분히 읽고 풀어주세요!");
-      return;
-    }
+  function toggleCipherInputMode() {
+ if (!dailyCipherQuestion || !Array.isArray(dailyCipherQuestion.opts) || dailyCipherQuestion.opts.length < 2) {
+ showToast("이 문항은 주관식 입력만 지원합니다.");
+ return;
+ }
+ if (!isCipherChoiceMode) {
+ if (!currentUser.inventory || typeof currentUser.inventory !== 'object') {
+ currentUser.inventory = {};
+ }
+ const curCoins = Number(currentUser.inventory.study_coins) || 0;
+ if (curCoins < 1) {
+ playRetroSound('wrong');
+ showToast("🪙 탐구 코인이 부족합니다! (보기 선택형 전환 시 1코인 소모)");
+ return;
+ }
+ currentUser.inventory.study_coins = curCoins - 1;
+ isCipherChoiceMode = true;
+ if (typeof updateHud === 'function') updateHud();
+ if (typeof saveGameData === 'function') saveGameData();
+ renderPokegearCipher();
+ showToast("🔘 탐구 코인 1개를 소모해 보기 선택형으로 전환했습니다!");
+ } else {
+ isCipherChoiceMode = false;
+ renderPokegearCipher();
+ showToast("⌨️ 주관식 키패드 모드로 돌아왔습니다!");
+ }
+ }
 
-    const inp = document.getElementById('pg-subj-input');
-    const userVal = inp ? inp.value.trim() : '';
-    if (!userVal) {
-      showToast("✏️ 키패드로 정답을 먼저 입력해 주세요!");
-      return;
-    }
+ function submitPokegearCipher(fromChoice = false, choiceIdx = -1) {
+ if (!dailyCipherQuestion) return;
+ const lockBadge = document.getElementById('pg-cipher-lock-msg');
+ if (isPgCipherLocked && (!lockBadge || fromChoice)) {
+ isPgCipherLocked = false;
+ if (lockBadge) lockBadge.remove();
+ }
+ if (isPgCipherLocked) {
+ showToast("⏳ 문제를 차분히 읽고 풀어주세요!");
+ return;
+ }
 
-    const q = dailyCipherQuestion;
-    const correctAnsText = (q.opts && q.opts[q.ans] !== undefined) ? String(q.opts[q.ans]) : "";
-    const isCorrect = isSubjectiveAnswerCorrect(userVal, correctAnsText);
+ const q = dailyCipherQuestion;
+ let isCorrect = false;
+
+ if (fromChoice) {
+ const chosen = dailyCipherPairedOpts[choiceIdx];
+ if (!chosen) return;
+ isCorrect = !!chosen.isCorrect;
+ } else {
+ const inp = document.getElementById('pg-subj-input');
+ const userVal = inp ? inp.value.trim() : '';
+ if (!userVal) {
+ showToast("✏️ 키패드로 정답을 먼저 입력해 주세요!");
+ return;
+ }
+ const optAns = (q.opts && q.opts[q.ans] !== undefined) ? String(q.opts[q.ans]) : "";
+ const directAns = (q.answer !== undefined && q.answer !== null) ? String(q.answer) : "";
+ const correctAnsText = optAns || directAns;
+ isCorrect = isSubjectiveAnswerCorrect(userVal, correctAnsText);
+ }
 
     if (q.qid) {
       if (!currentUser.inventory.q_stats) currentUser.inventory.q_stats = {};
@@ -4835,9 +5141,33 @@ function updateMovement(dt) {
  recordDailyQuizAndCheckCoin(true);
 
  if (q.isHeatmapRetry) {
+ if (q.qid) {
+ if (!Array.isArray(currentUser.inventory.overcome_qids)) {
+ currentUser.inventory.overcome_qids = [];
+ }
+ const qidStr = String(q.qid).trim();
+ if (qidStr && !currentUser.inventory.overcome_qids.includes(qidStr)) {
+ currentUser.inventory.overcome_qids.push(qidStr);
+ }
+ if (currentUser.inventory.retry_cooldown_qids && currentUser.inventory.retry_cooldown_qids[qidStr]) {
+ delete currentUser.inventory.retry_cooldown_qids[qidStr];
+ }
+ if (Array.isArray(currentUser.inventory.heatmap_cycled_qids)) {
+ currentUser.inventory.heatmap_cycled_qids = currentUser.inventory.heatmap_cycled_qids.filter(function(x) {
+ return String(x).trim() !== qidStr;
+ });
+ }
+ }
+ const hmGuardNow = getHeatmapRetryGuardStatus();
  currentUser.inventory.heatmap_retry_count = (Number(currentUser.inventory.heatmap_retry_count) || 0) + 1;
+ if (hmGuardNow.ok) {
+ currentUser.inventory.heatmap_retry_date = todayStr;
+ currentUser.inventory.heatmap_retry_today_count = hmGuardNow.usedToday + 1;
  addStudyCoins(1);
- setCoinMsg = " & 🪙오답 극복 탐구 코인 +1개!";
+ setCoinMsg = ` & 🪙오답 극복 탐구 코인 +1개! (${currentUser.inventory.heatmap_retry_today_count}/${HEATMAP_RETRY_DAILY_LIMIT})`;
+ } else {
+ setCoinMsg = " (일일 상한/정답률 미달로 코인 미지급)";
+ }
  } else {
  currentUser.inventory.cipher_correct_count = (Number(currentUser.inventory.cipher_correct_count) || 0) + 1;
  currentUser.inventory.daily_drill_date = todayStr;
@@ -4864,6 +5194,8 @@ function updateMovement(dt) {
  if (typeof clearPgScratchpad === 'function') clearPgScratchpad();
  if (typeof togglePgScratchpad === 'function') togglePgScratchpad(false);
  dailyCipherQuestion = null;
+ dailyCipherPairedOpts = [];
+ isCipherChoiceMode = false;
  playRetroSound('fanfare');
  updateHud();
  saveGameData();
@@ -4872,28 +5204,114 @@ function updateMovement(dt) {
  ? `🎉 3성 특훈 정답! (${(currentUser.inventory.star3_training && currentUser.inventory.star3_training.count) || 3}/3)`
  : "🎉 주관식 정답! 🍬 사탕 +2개" + eggMsg + setCoinMsg);
     } else {
-      if (currentUser.inventory.star3_training) {
-        currentUser.inventory.star3_training.count = 0;
-      }
-      playRetroSound('wrong');
-      if (inp) {
-        inp.style.background = '#ffccd5';
-        inp.style.borderColor = '#e63946';
-        setTimeout(function() {
-          if (inp) {
-            inp.style.background = '#f8f9fa';
-            inp.style.borderColor = '#1d3557';
-            inp.value = '';
-          }
-        }, 700);
-      }
-      const hintArea = document.getElementById('pg-cipher-hint-area');
-      if (hintArea) {
-        hintArea.innerHTML = '<div style="padding:4px 8px; background:#fff3cd; border-left:3px solid #ffb703; font-size:10px; color:#664d03;">💡 <b>힌트:</b> ' + formatMathText(q.hint || '부호와 수식 형태를 다시 확인해 보세요!') + '</div>';
-      }
-      showToast("❌ 오답입니다! 힌트를 보고 다시 계산해 보세요.");
-    }
-  }
+ if (currentUser.inventory.star3_training) {
+ currentUser.inventory.star3_training.count = 0;
+ }
+ const nextWrongCnt = (Number(q._wrongAttempts) || 0) + 1;
+ q._wrongAttempts = nextWrongCnt;
+ playRetroSound('wrong');
+
+ const inp = document.getElementById('pg-subj-input');
+ const optAns = (q.opts && q.opts[q.ans] !== undefined) ? String(q.opts[q.ans]) : "";
+ const directAns = (q.answer !== undefined && q.answer !== null) ? String(q.answer) : "";
+ const correctAnsText = optAns || directAns;
+
+ if (nextWrongCnt >= 2) {
+ isPgCipherLocked = true;
+ if (q.qid && typeof markQuestionRetryCooldown5 === 'function') {
+ markQuestionRetryCooldown5(q.qid);
+ }
+ const shortAnsDisplay = correctAnsText
+ ? (typeof formatMathText === 'function' ? formatMathText(correctAnsText) : correctAnsText)
+ : '확인 불가';
+ const shortAnsPlain = String(correctAnsText || '').trim();
+ if (inp) {
+ inp.style.background = '#ffccd5';
+ inp.style.borderColor = '#e63946';
+ }
+ const hintArea = document.getElementById('pg-cipher-hint-area');
+ if (hintArea) {
+ hintArea.innerHTML = '<div style="padding:5px 8px; background:#ffe5ec; border-left:3px solid #d90429; border-radius:4px; font-size:10.5px; color:#800f2f; font-weight:bold;">🔄 2회 오답! 이전 정답: <b>' + shortAnsDisplay + '</b> · 5문제 후 재도전 가능 · 다음 문항으로 전환 중...</div>';
+ }
+ if (typeof toastHideTimer !== 'undefined' && toastHideTimer) {
+ clearTimeout(toastHideTimer);
+ }
+ const tEl = document.getElementById('toast-msg');
+ if (tEl) {
+ tEl.style.zIndex = '9999';
+ tEl.textContent = shortAnsPlain
+ ? "🔄 2회 오답! 정답 [" + shortAnsPlain + "] · 5문제 더 푼 뒤 재도전 가능!"
+ : "🔄 2회 오답! 5문제 더 푼 뒤 이 문항을 다시 도전할 수 있습니다.";
+ tEl.style.display = 'block';
+ toastHideTimer = setTimeout(function() {
+ tEl.style.display = 'none';
+ }, 2800);
+ }
+
+ pgCipherTimer = setTimeout(function() {
+ pgCipherTimer = null;
+ isPgCipherLocked = false;
+ if (typeof clearPgScratchpad === 'function') clearPgScratchpad();
+ if (typeof togglePgScratchpad === 'function') togglePgScratchpad(false);
+ const nextSubjQ = (typeof pickNextWeaknessCycleOrSamePhaseQuestion === 'function')
+ ? pickNextWeaknessCycleOrSamePhaseQuestion(q)
+ : ((typeof pickSubjectiveWeaknessQuestion === 'function') ? pickSubjectiveWeaknessQuestion() : null);
+ dailyCipherQuestion = nextSubjQ;
+ if (typeof dailyCipherPairedOpts !== 'undefined') dailyCipherPairedOpts = [];
+ if (typeof isCipherChoiceMode !== 'undefined') {
+ isCipherChoiceMode = !!(nextSubjQ && nextSubjQ.autoOpenedChoice);
+ }
+ renderPokegearCipher();
+ }, 450);
+ return;
+ }
+
+ if (inp) {
+ inp.style.background = '#ffccd5';
+ inp.style.borderColor = '#e63946';
+ setTimeout(function() {
+ if (inp) {
+ inp.style.background = '#f8f9fa';
+ inp.style.borderColor = '#1d3557';
+ inp.value = '';
+ inp.setAttribute('placeholder', '오답 ' + nextWrongCnt + '/2회 · 다시 입력하세요');
+ }
+ }, 450);
+ }
+ if (typeof fromChoice !== 'undefined' && fromChoice) {
+ const choiceBtns = document.querySelectorAll('#pg-cipher-choice-grid .pg-opt-btn');
+ const pickedBtn = choiceBtns[choiceIdx];
+ if (pickedBtn) {
+ pickedBtn.style.background = '#ffccd5';
+ pickedBtn.style.borderColor = '#e63946';
+ pickedBtn.classList.add('disabled');
+ }
+ isPgCipherLocked = true;
+ setTimeout(function() {
+ if (!dailyCipherQuestion) return;
+ isPgCipherLocked = false;
+ dailyCipherPairedOpts = buildShuffledPgOptions(q);
+ renderPokegearCipher();
+ }, 1200);
+ }
+ const hintArea = document.getElementById('pg-cipher-hint-area');
+ if (hintArea) {
+ hintArea.innerHTML = '<div style="padding:5px 8px; background:#ffe5ec; border-left:3px solid #d90429; border-radius:4px; font-size:10.5px; color:#800f2f; font-weight:bold;">❌ 오답 (' + nextWrongCnt + '/2회)! <span style="font-weight:normal; color:#111;">💡 힌트: ' + formatMathText(q.hint || '부호와 수식 형태를 다시 확인해 보세요!') + '</span></div>';
+ }
+ if (typeof toastHideTimer !== 'undefined' && toastHideTimer) {
+ clearTimeout(toastHideTimer);
+ }
+ const tEl = document.getElementById('toast-msg');
+ if (tEl) {
+ tEl.style.zIndex = '9999';
+ tEl.textContent = "❌ 오답입니다! (" + nextWrongCnt + "/2회) 1번 더 틀리면 다음 문항으로 넘어갑니다.";
+ tEl.style.display = 'block';
+ toastHideTimer = setTimeout(function() {
+ tEl.style.display = 'none';
+ }, 2800);
+ }
+ }
+ }
 
   function switchMap(targetMapId, tx, ty) {
     const resolvedId = GOLD_MAPS[targetMapId]
@@ -11526,17 +11944,72 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
     renderPokegearPurify();
   }
 
-  function startWeaknessRetryInCipher(qid) {
- const row = (battlePool || []).find(b => String(b.qid || b.battle_id || b.id || '').trim() === String(qid).trim());
+  function isChoicePreferredCipherQuestion(parsedQ) {
+ if (!parsedQ || !Array.isArray(parsedQ.opts) || parsedQ.opts.length < 2) return false;
+ const qCompact = String(parsedQ.desc || '').replace(/<[^>]*>/g, '').replace(/\s+/g, '');
+ const choicePatterns = [
+ /다음중/, /옳은것/, /옳지않은것/, /아닌것/, /인것은\??$/,
+ /고른것/, /모두고르/, /몇개인가/, /개수는\??$/, /짝지은것/, /가장.+것/
+ ];
+ if (choicePatterns.some(pat => pat.test(qCompact))) return true;
+
+ const ansText = String(parsedQ.opts[parsedQ.ans] ?? '').trim();
+ if (!ansText) return true;
+ if (/[가-힣]/.test(ansText.replace(/(개|명|마리|원|점|개수|가지|쪽|번|회|초|분|시간|일|주|달|년|cm²|cm³|m²|m³|km|m|cm|mm|g|kg|ml|l|°|º|%)$/i, ''))) {
+ return true;
+ }
+ if (ansText.includes('=') || /[a-zA-Z]{2,}/.test(ansText) || ansText.length >= 9) {
+ return true;
+ }
+ return false;
+ }
+
+ function startWeaknessRetryInCipher(qid) {
+ if (typeof getHeatmapRetryGuardStatus === 'function') {
+ const hmGuard = getHeatmapRetryGuardStatus();
+ if (!hmGuard.limitOk) {
+ playRetroSound('wrong');
+ showToast(`🏆 오늘 오답 극복 상한(${hmGuard.usedToday}/${hmGuard.limit}문제)을 모두 달성했습니다!`);
+ return;
+ }
+ if (!hmGuard.accOk) {
+ playRetroSound('wrong');
+ showToast(`🛡️ 당일 정답률 ${hmGuard.minAcc}% 이상일 때만 극복 가능합니다! (현재 ${hmGuard.accPct}% · ${hmGuard.corrects}/${hmGuard.solves}제)`);
+ return;
+ }
+ }
+
+ const cleanQid = String(qid || '').trim();
+ if (typeof getQuestionRetryCooldownRemain === 'function') {
+ const cdRemain = getQuestionRetryCooldownRemain(cleanQid);
+ if (cdRemain > 0) {
+ playRetroSound('wrong');
+ showToast(`⏳ 2회 오답 쿨다운 중! ${cd문제}문제 더 푼 뒤 다시 도전할 수 있습니다.`.replace('cd문제', cdRemain));
+ return;
+ }
+ }
+
+ const row = (battlePool || []).find(b => String(b.qid || b.battle_id || b.id || '').trim() === cleanQid);
  if (!row) return;
  const parsed = parseSingleQuestionRow(row);
+ const autoChoice = isChoicePreferredCipherQuestion(parsed);
+ const rowPhase = Math.min(3, Math.max(1, Number(row.phase) || 1));
+ if (currentUser && currentUser.inventory) {
+ currentUser.inventory.heatmap_cycled_qids = [cleanQid];
+ }
  dailyCipherQuestion = {
  ...parsed,
- qid: String(row.qid || row.battle_id || row.id || qid).trim(),
+ qid: cleanQid,
  targetZone: String(row.zone || row.zone_tag || 'grass').toLowerCase().trim(),
+ phase: rowPhase,
  isWeakTarget: true,
- isHeatmapRetry: true
+ isHeatmapRetry: true,
+ autoOpenedChoice: autoChoice,
+ _wrongAttempts: 0
  };
+ if (typeof isCipherChoiceMode !== 'undefined') {
+ isCipherChoiceMode = autoChoice;
+ }
  switchPokegearTab('cipher');
  }
 
@@ -11616,13 +12089,19 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
       `;
     }).join('');
 
-    // 필터링된 다빈도 오답 문항 TOP 5 (단원명 기준 필터)
-    const filteredQ = questionList.filter(q => {
-      const qUnit = q.unit || resolveUnitNameByZone(q.zone);
-      if (heatmapFilterZone !== 'all' && qUnit !== heatmapFilterZone) return false;
-      if (heatmapFilterPhase > 0 && q.phase !== heatmapFilterPhase) return false;
-      return true;
-    }).slice(0, 5);
+    // 필터링된 다빈도 오답 문항 TOP 5 (이미 극복 완료한 문항 즉시 제외 + 단원명 기준 필터)
+ const overcomeSet = new Set(
+ ((currentUser && currentUser.inventory && Array.isArray(currentUser.inventory.overcome_qids))
+ ? currentUser.inventory.overcome_qids
+ : []).map(x => String(x).trim())
+ );
+ const filteredQ = questionList.filter(q => {
+ if (overcomeSet.has(String(q.qid || '').trim())) return false;
+ const qUnit = q.unit || resolveUnitNameByZone(q.zone);
+ if (heatmapFilterZone !== 'all' && qUnit !== heatmapFilterZone) return false;
+ if (heatmapFilterPhase > 0 && q.phase !== heatmapFilterPhase) return false;
+ return true;
+ }).slice(0, 5);
 
     const qCardsHtml = filteredQ.length > 0 ? filteredQ.map(q => `
       <div style="background:#fffdf5; color:#111; border:1.5px solid #222; border-radius:5px; padding:7px 8px; display:flex; flex-direction:column; gap:4px;">
@@ -11631,10 +12110,25 @@ const isShadow = isCaught && inv.shadows && inv.shadows[numId];
           <span style="background:#ffe5ec; color:#d90429; padding:1px 5px; border-radius:3px; font-weight:bold;">오답 ${q.wrongs}회 / 시도 ${q.attempts}회 (${q.wrongRate}%)</span>
         </div>
         <div style="font-size:10.5px; line-height:1.45;">${formatMathText(q.row.question || q.row.desc || '')}</div>
-        <button onclick="startWeaknessRetryInCipher('${q.qid}')"
- style="align-self:flex-end; background:#2a9d8f; color:#fff; border:1px solid #111; border-radius:4px; padding:3px 8px; font-size:9.5px; font-weight:bold; cursor:pointer;">
- 🔄 주관식으로 다시 풀어 극복하기 <span style="background:#ffd166; color:#111; padding:0 4px; border-radius:3px; margin-left:3px;">🪙 +1코인</span>
- </button>
+        ${(() => {
+ const hmSt = (typeof getHeatmapRetryGuardStatus === 'function')
+ ? getHeatmapRetryGuardStatus()
+ : { ok: true, accOk: true, limitOk: true, accPct: 100, usedToday: 0, limit: 10, minAcc: 60 };
+ const cdRemain = (typeof getQuestionRetryCooldownRemain === 'function')
+ ? getQuestionRetryCooldownRemain(q.qid)
+ : 0;
+ const btnDisabled = !hmSt.ok || cdRemain > 0;
+ const btnBg = btnDisabled ? '#475569' : '#2a9d8f';
+ const badgeTxt = cdRemain > 0
+ ? `⏳ ${cd문제}문제 후 재도전`.replace('cd문제', cdRemain)
+ : (!hmSt.limitOk
+ ? `오늘 완료 (${hmSt.usedToday}/${hmSt.limit})`
+ : (!hmSt.accOk ? `정답률 ${hmSt.accPct}%/${hmSt.minAcc}%↑ 필요` : `🪙 +1코인 (${hmSt.usedToday}/${hmSt.limit})`));
+ return `<button ${btnDisabled ? 'disabled' : ''} onclick="startWeaknessRetryInCipher('${q.qid}')"
+ style="align-self:flex-end; background:${btnBg}; color:#fff; border:1px solid #111; border-radius:4px; padding:3px 8px; font-size:9.5px; font-weight:bold; cursor:${btnDisabled ? 'not-allowed' : 'pointer'}; opacity:${btnDisabled ? '0.78' : '1'};">
+ 🔄 다시 풀어 극복하기 <span style="background:#ffd166; color:#111; padding:0 4px; border-radius:3px; margin-left:3px;">${badgeTxt}</span>
+ </button>`;
+ })()}
       </div>
     `).join('') : `<div style="font-size:9.5px; color:#80ed99; text-align:center; padding:6px;">✅ 선택한 단원에는 남은 오답 문항이 없습니다!</div>`;
 
@@ -11945,13 +12439,18 @@ if (typeof getMapsByUnitName === 'function') {
  currentUser.inventory.purify_coin_today_cnt = 0;
  }
  const curPurifyCoinCnt = Number(currentUser.inventory.purify_coin_today_cnt) || 0;
+ const hmGuardForPurify = (typeof getHeatmapRetryGuardStatus === 'function')
+ ? getHeatmapRetryGuardStatus()
+ : { accOk: true, minAcc: 60, accPct: 100 };
  let purifyCoinMsg = "";
- if (curPurifyCoinCnt < 2) {
+ if (curPurifyCoinCnt >= 2) {
+ purifyCoinMsg = " · (오늘 정화 코인 2/2회 상한 도달)";
+ } else if (!hmGuardForPurify.accOk) {
+ purifyCoinMsg = ` · (정화 코인은 당일 정답률 ${hmGuardForPurify.minAcc}% 이상 시 지급 · 현재 ${hmGuardForPurify.accPct}%)`;
+ } else {
  currentUser.inventory.purify_coin_today_cnt = curPurifyCoinCnt + 1;
  addStudyCoins(1);
  purifyCoinMsg = ` · 🪙탐구 코인 +1개 (${curPurifyCoinCnt + 1}/2회)`;
- } else {
- purifyCoinMsg = " · (오늘 정화 코인 2/2회 상한 도달)";
  }
 
  recordDailyQuizAndCheckCoin(true);
@@ -14435,10 +14934,10 @@ function showToast(msg) {
     }
 
     const descMap = {
- candy: '<b style="color:#ffccd5;">🍬 사탕 상점:</b> 포획·미션으로 모은 사탕으로 스프레이·꿀·향로·나침반·마스터볼·알 등을 구매합니다.',
- bp: '<b style="color:#90e0ef;">🏅 BP(배틀 포인트) 명예상점:</b> 배틀타워 연승으로 얻는 BP로 오라·이펙트·부화 가속기·3성 특훈권을 교환합니다.',
- study: '<b style="color:#ffe66d;">🪙 탐구 상점:</b> 일일 10제·정화·약점 특훈으로 모은 탐구 코인으로 강화권·교환권·진화석·도료·소환권을 교환합니다.',
- dual: '<b style="color:#fde047;">스킨 상점:</b> 🪙탐구 코인과 🏅BP를 동시에 사용해 [🏆 전당] TOP 10 카드 스킨(단원/전 단원 정답률 75%↑ 해금)을 구매합니다.'
+ candy: '<b style="color:#ffccd5;">🍬 사탕 상점:</b> 포획·미션으로 모은 사탕으로 수집에 도움되는 상품을 구매합니다.',
+ bp: '<b style="color:#90e0ef;">🏅 BP(배틀 포인트) 명예상점:</b> 배틀타워 연승으로 얻는 BP로 특별한 아이템을 교환합니다.',
+ study: '<b style="color:#ffe66d;">🪙 탐구 상점:</b> 일일 10제·정화·약점 특훈으로 모은 탐구 코인으로 더 특별한 아이템을 교환합니다.',
+ dual: '<b style="color:#fde047;">듀얼 결제:</b> 🪙탐구 코인과 🏅BP를 동시에 사용해 매우 특별한 상품을 구매합니다.'
  };
  descEl.innerHTML = descMap[activeTab] || descMap.candy;
  }
