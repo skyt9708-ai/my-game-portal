@@ -16492,9 +16492,10 @@ function filterUpgradeTicketMonsters() {
         • 보유 포켓몬 중 교환할 개체를 고르면 <b>동일 등급 랜덤 포켓몬</b>으로 교환됩니다.<br>
         • 지정 포켓몬이 여러 마리면 <b>1마리만 차감</b>, 1마리만 등록된 경우 <b>제거 후 새 포켓몬 등록</b>되며 <b>강화·별 등급은 그대로 승계</b>됩니다.
       </div>
-      <div style="display:flex; gap:6px; margin-bottom:8px;">
-        <input id="exch-search-input" type="text" placeholder="이름 또는 번호 검색..." oninput="renderExchangeCandidateList('${ticketItemId}', '${gradeKey}')" style="flex:1; padding:6px 8px; font-size:10.5px; background:#0f172a; color:#fff; border:1px solid #475569; border-radius:5px;">
-        <select id="exch-filter-select" onchange="renderExchangeCandidateList('${ticketItemId}', '${gradeKey}')" style="padding:6px; font-size:10px; background:#0f172a; color:#ffd166; border:1px solid #475569; border-radius:5px;">
+      <div style="display:flex; gap:5px; margin-bottom:8px; align-items:center;">
+        <input id="exch-search-input" type="text" placeholder="이름·번호·이로치 검색..." oninput="renderExchangeCandidateList('${ticketItemId}', '${gradeKey}')" style="flex:1; min-width:0; padding:6px 8px; font-size:10.5px; background:#0f172a; color:#fff; border:1px solid #475569; border-radius:5px;">
+        <button type="button" onclick="const i=document.getElementById('exch-search-input'); const s=document.getElementById('exch-filter-select'); if(i)i.value=''; if(s)s.value='all'; renderExchangeCandidateList('${ticketItemId}', '${gradeKey}');" style="padding:6px 8px; font-size:9.5px; font-weight:bold; background:#334155; color:#e2e8f0; border:1px solid #475569; border-radius:5px; cursor:pointer; flex-shrink:0;">초기화</button>
+        <select id="exch-filter-select" onchange="renderExchangeCandidateList('${ticketItemId}', '${gradeKey}')" style="padding:6px; font-size:10px; background:#0f172a; color:#ffd166; border:1px solid #475569; border-radius:5px; flex-shrink:0;">
           <option value="all">전체</option>
           <option value="upgraded">강화(+1↑) 보유</option>
           <option value="star3">★★★(3성)</option>
@@ -16530,11 +16531,15 @@ function filterUpgradeTicketMonsters() {
       const mon = Array.isArray(monsterPool) ? monsterPool.find(m => Number(m.id) === baseId) : null;
       if (!matchMonsterGrade(mon, gradeKey)) return false;
 
-      const mName = String((mon && mon.name) || '').toLowerCase();
-      if (kw && !mName.includes(kw) && !String(id).includes(kw)) return false;
-
+      const displayName = (typeof getCanonicalMonsterDisplayName === 'function')
+        ? getCanonicalMonsterDisplayName(id, mon && mon.name)
+        : ((mon && mon.name) || `No.${id}`);
       const upgLv = Number(inv.upgrades[id]) || 0;
       const starCnt = Math.min(3, Math.max(1, Number(inv.stars[id]) || 1));
+      const isShiny = !Number.isInteger(id) || (Array.isArray(inv.shinies) && inv.shinies.includes(id));
+      const searchBlob = `${id} ${baseId} ${displayName} ${(mon && mon.name) || ''} +${upgLv}강 ${starCnt}성 ${isShiny ? '이로치 shiny' : ''}`.toLowerCase();
+
+      if (kw && !searchBlob.includes(kw)) return false;
       if (filterMode === 'upgraded' && upgLv <= 0) return false;
       if (filterMode === 'star3' && starCnt < 3) return false;
       return true;
@@ -16548,7 +16553,9 @@ function filterUpgradeTicketMonsters() {
     listEl.innerHTML = candidates.map(id => {
       const baseId = Math.floor(id);
       const mon = Array.isArray(monsterPool) ? monsterPool.find(m => Number(m.id) === baseId) : null;
-      const mName = mon ? mon.name : `No.${id}`;
+      const mName = (typeof getCanonicalMonsterDisplayName === 'function')
+        ? getCanonicalMonsterDisplayName(id, mon && mon.name)
+        : (mon ? mon.name : `No.${id}`);
       const upgLv = Number(inv.upgrades[id]) || 0;
       const starCnt = Math.min(3, Math.max(1, Number(inv.stars[id]) || 1));
       const cnt = Math.max(1, Number(inv.catch_counts[id]) || 1);
@@ -16845,6 +16852,35 @@ function filterShinyDyeOptions() {
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">${dyeBtns}</div>
     `;
     modal.style.display = 'flex';
+  }
+
+function filterShinyDyeOptions() {
+    const inp = document.getElementById('dye-mon-search');
+    const sel = document.getElementById('dye-target-mon-select');
+    if (!sel) return;
+    const kw = String((inp && inp.value) || '').trim().toLowerCase();
+    let firstVisible = null;
+    let visibleCount = 0;
+
+    Array.from(sel.options).forEach(opt => {
+      const key = String(opt.getAttribute('data-search-text') || opt.textContent || '').toLowerCase();
+      const ok = !kw || key.includes(kw);
+      opt.hidden = !ok;
+      opt.disabled = !ok;
+      if (ok) {
+        visibleCount += 1;
+        if (!firstVisible) firstVisible = opt;
+      }
+    });
+
+    if (visibleCount > 0 && sel.selectedOptions.length > 0 && sel.selectedOptions[0].disabled) {
+      sel.value = firstVisible.value;
+    }
+
+    const emptyEl = document.getElementById('dye-mon-empty');
+    if (emptyEl) {
+      emptyEl.style.display = visibleCount === 0 ? 'block' : 'none';
+    }
   }
 
   function executeShinyDye(variantCode) {
