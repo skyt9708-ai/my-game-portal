@@ -1709,6 +1709,143 @@
  border-color: #fde047 !important;
  box-shadow: 0 0 12px rgba(251, 191, 36, 0.45) !important;
  }
+
+ /* 🌟 대표 파트너 액자 프레임 8종 (다층 그라데이션 · 발광 · 코너 오너먼트 · 애니메이션) */
+ @keyframes framePulseGlow {
+ 0%, 100% { filter: brightness(1); }
+ 50% { filter: brightness(1.16); }
+ }
+ @keyframes frameEmperorShimmer {
+ 0% { background-position: 0% 50%; }
+ 50% { background-position: 100% 50%; }
+ 100% { background-position: 0% 50%; }
+ }
+ .partner-frame-box {
+ position: relative;
+ border-radius: 7px;
+ transition: transform 0.2s ease, box-shadow 0.25s ease;
+ }
+ .partner-frame-box::after {
+ content: attr(data-frame-ornament);
+ position: absolute;
+ top: -6px;
+ right: -5px;
+ font-size: 10px;
+ line-height: 1;
+ pointer-events: none;
+ filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+ z-index: 5;
+ }
+ .partner-frame-modal-card {
+ position: relative;
+ border-radius: 14px;
+ padding: 16px 14px;
+ animation: framePulseGlow 2.4s infinite ease-in-out;
+ }
+ .partner-frame-modal-card::after {
+ content: attr(data-frame-ornament);
+ position: absolute;
+ top: -11px;
+ right: 10px;
+ font-size: 20px;
+ line-height: 1;
+ pointer-events: none;
+ filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9));
+ }
+
+ /* 1. frame_wood: 초원 나무 액자 */
+ .pframe-wood {
+ background: linear-gradient(135deg, #2d1b0e 0%, #5c3a21 45%, #1b4332 100%) !important;
+ border: 2px solid #84a98c !important;
+ box-shadow: 0 0 0 1px #3f2305, 0 0 10px rgba(132, 169, 140, 0.55), inset 0 0 8px rgba(82, 183, 136, 0.25) !important;
+ }
+ /* 2. frame_prism: 크리스탈 프리즘 액자 */
+ .pframe-prism {
+ background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 45%, #312e81 100%) !important;
+ border: 2px solid #7dd3fc !important;
+ box-shadow: 0 0 0 1px #c084fc, 0 0 13px rgba(125, 211, 252, 0.72), inset 0 0 10px rgba(192, 132, 252, 0.35) !important;
+ animation: framePulseGlow 2.2s infinite ease-in-out;
+ }
+ /* 3. frame_volt: 전류 코일 액자 */
+ .pframe-volt {
+ background: linear-gradient(135deg, #171717 0%, #422006 50%, #1e1b4b 100%) !important;
+ border: 2px solid #facc15 !important;
+ box-shadow: 0 0 0 1px #38bdf8, 0 0 14px rgba(250, 204, 21, 0.78), inset 0 0 9px rgba(56, 189, 248, 0.32) !important;
+ animation: framePulseGlow 1.5s infinite ease-in-out;
+ }
+ /* 4. frame_laurel: 챔피언 월계관 액자 */
+ .pframe-laurel {
+ background: linear-gradient(135deg, #052e16 0%, #14532d 48%, #713f12 100%) !important;
+ border: 2px solid #fde047 !important;
+ box-shadow: 0 0 0 1px #4ade80, 0 0 14px rgba(253, 224, 71, 0.72), inset 0 0 10px rgba(74, 222, 128, 0.3) !important;
+ animation: framePulseGlow 2.5s infinite ease-in-out;
+ }
+ /* 5. frame_magma: 마그마 코어 액자 */
+ .pframe-magma {
+ background: linear-gradient(135deg, #1c0505 0%, #7f1d1d 48%, #9a3412 100%) !important;
+ border: 2px solid #fb923c !important;
+ box-shadow: 0 0 0 1px #ef4444, 0 0 15px rgba(249, 115, 22, 0.82), inset 0 0 11px rgba(239, 68, 68, 0.4) !important;
+ animation: framePulseGlow 1.8s infinite ease-in-out;
+ }
+ /* 6. frame_coral: 심해 산호 액자 */
+ .pframe-coral {
+ background: linear-gradient(135deg, #042f2e 0%, #115e59 45%, #831843 100%) !important;
+ border: 2px solid #2dd4bf !important;
+ box-shadow: 0 0 0 1px #fb7185, 0 0 14px rgba(45, 212, 191, 0.72), inset 0 0 10px rgba(251, 113, 133, 0.32) !important;
+ animation: framePulseGlow 2.6s infinite ease-in-out;
+ }
+ /* 7. frame_nebula: 성운 천체 액자 */
+ .pframe-nebula {
+ background: linear-gradient(135deg, #090d26 0%, #3b0764 48%, #1e1b4b 100%) !important;
+ border: 2px solid #e879f9 !important;
+ box-shadow: 0 0 0 1px #60a5fa, 0 0 16px rgba(232, 121, 249, 0.8), inset 0 0 12px rgba(96, 165, 250, 0.38) !important;
+ animation: framePulseGlow 2.1s infinite ease-in-out;
+ }
+ /* 8. frame_emperor: 골드 엠페러 액자 */
+ .pframe-emperor {
+ background: linear-gradient(135deg, #451a03 0%, #b45309 30%, #f59e0b 55%, #78350f 80%, #fde047 100%) !important;
+ background-size: 220% 220% !important;
+ border: 2.5px solid #fef08a !important;
+ box-shadow: 0 0 0 1.5px #f59e0b, 0 0 18px rgba(253, 224, 71, 0.92), inset 0 0 14px rgba(254, 240, 138, 0.45) !important;
+ animation: frameEmperorShimmer 3.2s infinite ease-in-out;
+ }
+
+ /* 🌟 커스텀 몬스터볼 투척 궤적 & 포획 폭발 파티클 연출 */
+ .ball-throw-spin {
+ animation: ballThrowCustom 0.72s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+ }
+ @keyframes ballThrowCustom {
+ 0% { transform: translate(-115px, 130px) scale(0.35) rotate(0deg); opacity: 1; }
+ 45% { transform: translate(-25px, -55px) scale(1.28) rotate(420deg); opacity: 1; }
+ 80% { transform: translate(4px, -10px) scale(1.08) rotate(680deg); opacity: 1; }
+ 100% { transform: translate(0px, 0px) scale(1) rotate(720deg); opacity: 1; }
+ }
+ .ball-trail-dot {
+ position: absolute;
+ width: 10px;
+ height: 10px;
+ border-radius: 50%;
+ pointer-events: none;
+ z-index: 74;
+ animation: trailFadeOut 0.55s ease-out forwards;
+ }
+ @keyframes trailFadeOut {
+ 0% { transform: scale(1.1); opacity: 0.95; }
+ 100% { transform: scale(0.15); opacity: 0; }
+ }
+ .ball-burst-particle {
+ position: absolute;
+ pointer-events: none;
+ z-index: 86;
+ font-weight: bold;
+ animation: burstParticleFly 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+ }
+ @keyframes burstParticleFly {
+ 0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
+ 70% { opacity: 1; }
+ 100% { transform: translate(var(--dx), var(--dy)) scale(1.25) rotate(180deg); opacity: 0; }
+ }
+
   .shop-tab-btn {
     background: #1e2436;
     color: #a8b2d1;
@@ -2119,6 +2256,18 @@
  <div id="skin-preview-sample-card" class="lb-item hall-skin-card-bg" style="padding:10px; border-radius:7px; flex-wrap:wrap; pointer-events:none;"></div>
  <div id="skin-preview-meta" style="font-size:10px; line-height:1.5; color:#cbd5e1; background:#0f172a; border:1px solid #334155; border-radius:6px; padding:8px;"></div>
  <button type="button" onclick="closeSkinPreviewModal()" style="width:100%; padding:8px; font-size:11px; font-weight:bold; background:#2563eb; color:#fff; border:none; border-radius:6px; cursor:pointer;">닫기</button>
+ </div>
+ </div>
+
+ <!-- 🌟 전당 TOP 10 랭커 파트너 클릭 시 열리는 상세 카드 모달 (랭커 액자 프레임 외곽 적용) -->
+ <div id="ranker-partner-modal" onclick="if(event.target===this) closeRankerPartnerModal()" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.86); z-index:10030; justify-content:center; align-items:center; padding:16px;">
+ <div id="ranker-partner-card-box" class="partner-frame-modal-card" style="width:100%; max-width:340px; background:#141824; border:2.5px solid #ffd166; color:#f8fafc; box-shadow:0 14px 36px rgba(0,0,0,0.8); display:flex; flex-direction:column; gap:10px;">
+ <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px dashed rgba(255,255,255,0.22); padding-bottom:6px;">
+ <span id="rp-modal-owner" style="font-size:12px; font-weight:bold; color:#ffd166;">👑 트레이너 파트너</span>
+ <button type="button" onclick="closeRankerPartnerModal()" style="background:#dc2626; color:#fff; border:none; border-radius:5px; padding:3px 9px; font-size:10px; font-weight:bold; cursor:pointer;">닫기(X)</button>
+ </div>
+ <div id="rp-modal-body" style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px;"></div>
+ <button type="button" onclick="closeRankerPartnerModal()" style="width:100%; padding:8px; font-size:11px; font-weight:bold; background:#1e293b; color:#ffd166; border:1.5px solid #ffd166; border-radius:6px; cursor:pointer;">확인</button>
  </div>
  </div>
 
@@ -2929,13 +3078,14 @@
   let feverTimeRemaining = 0;
 
   function activateFever(battleCount = 4) {
-    if (!currentUser.inventory) currentUser.inventory = {};
-    currentUser.inventory.battle_fever_left = Math.min(8, (Number(currentUser.inventory.battle_fever_left) || 0) + battleCount);
-    syncBattleBuffBadges();
-    saveGameData();
+ if (!currentUser.inventory) currentUser.inventory = {};
+ currentUser.inventory.battle_fever_left = Math.min(8, (Number(currentUser.inventory.battle_fever_left) || 0) + battleCount);
+ currentUser.inventory.fever_count = (Number(currentUser.inventory.fever_count) || 0) + 1;
+ syncBattleBuffBadges();
+ saveGameData();
 
-    showToast(`🔥 [골든 피버!] 다음 ${currentUser.inventory.battle_fever_left}번의 야생 배틀 동안 사탕 보너스 및 희귀/전설 확률 UP!`);
-  }
+ showToast(`🔥 [골든 피버!] 다음 ${currentUser.inventory.battle_fever_left}번의 야생 배틀 동안 사탕 보너스 및 희귀/전설 확률 UP!`);
+ }
 
   let battleState = {
     active: false,
@@ -4097,6 +4247,7 @@ function updateMovement(dt) {
  addStudyCoins(10);
  inv.five_day_coin_claimed_dates.push(today);
  inv.five_day_coin_claimed = true;
+ inv.five_day_bonus_count = (Number(inv.five_day_bonus_count) || 0) + 1;
  fiveDayMsg = ' · 🔥 5일 연속 달성 보너스 코인 +10개!';
  }
 
@@ -4684,14 +4835,17 @@ function updateMovement(dt) {
  recordDailyQuizAndCheckCoin(true);
 
  if (q.isHeatmapRetry) {
+ currentUser.inventory.heatmap_retry_count = (Number(currentUser.inventory.heatmap_retry_count) || 0) + 1;
  addStudyCoins(1);
  setCoinMsg = " & 🪙오답 극복 탐구 코인 +1개!";
  } else {
+ currentUser.inventory.cipher_correct_count = (Number(currentUser.inventory.cipher_correct_count) || 0) + 1;
  currentUser.inventory.daily_drill_date = todayStr;
  const nextDrillCount = (Number(currentUser.inventory.daily_drill_count) || 0) + 1;
  currentUser.inventory.daily_drill_count = nextDrillCount;
  if (nextDrillCount === 3 && currentUser.inventory.daily_drill_set_coin_date !== todayStr) {
  currentUser.inventory.daily_drill_set_coin_date = todayStr;
+ currentUser.inventory.cipher_set_count = (Number(currentUser.inventory.cipher_set_count) || 0) + 1;
  addStudyCoins(1);
  setCoinMsg = " & 🪙특훈 완주 코인 +1개!";
  }
@@ -5226,9 +5380,10 @@ function updateMovement(dt) {
     const targetBase = Math.floor(Number(baseId));
     return (currentUser.captured_ids || []).some(cid => Math.floor(Number(cid)) === targetBase);
   }
-  // 🌟 거대 포켓몬(10000~89999)과 10만 번대 특수 포켓몬(100000+) 대역 분리
+  // 🌟 거대(10000~89999), 특수 기본(100000~109999), 특수 거대화(110000~199999, +10000) 대역 분리
  const GIANT_ID_OFFSET = 10000;
  const SPECIAL_100K_OFFSET = 100000;
+ const SPECIAL_GIANT_MIN = SPECIAL_100K_OFFSET + GIANT_ID_OFFSET; // 110000
 
  function normalizeSpecialMonId(monId) {
  const n = Number(monId);
@@ -5240,26 +5395,26 @@ function updateMovement(dt) {
  return n;
  }
 
+ // 일반 거대(10000~99999) 또는 특수 거대화(110000~199999)만 true 반환 (100000~109999 미거대화 특수 포켓몬은 false)
  function isGiantMonsterId(monId) {
  const n = normalizeSpecialMonId(monId);
- return Number.isFinite(n) && n >= GIANT_ID_OFFSET;
+ if (!Number.isFinite(n)) return false;
+ return (n >= GIANT_ID_OFFSET && n < SPECIAL_100K_OFFSET) || (n >= SPECIAL_GIANT_MIN && n < 200000);
  }
 
  function toGiantMonsterId(baseId) {
  const n = Math.floor(normalizeSpecialMonId(baseId)) || 143;
- if (n >= SPECIAL_100K_OFFSET) return n;
  return isGiantMonsterId(n) ? n : (GIANT_ID_OFFSET + n);
  }
 
  function toBaseMonsterId(monId) {
  const n = Math.floor(normalizeSpecialMonId(monId)) || 0;
- if (n >= SPECIAL_100K_OFFSET) return n;
  return isGiantMonsterId(n) ? (n - GIANT_ID_OFFSET) : n;
  }
 
- // 🌟 거대 포켓몬(10000+ 및 100000+ 특수 개체) 변색 정보 조회 헬퍼
-function getGiantShinyVariant(monId) {
- const numId = Number(monId);
+ // 🌟 거대(10000~99999) 및 특수 거대화(110000~199999) 변색 정보 조회 헬퍼
+ function getGiantShinyVariant(monId) {
+ const numId = normalizeSpecialMonId(monId);
  if (!isGiantMonsterId(numId)) return null;
  const gId = Math.floor(numId);
  const dec = Math.round((numId - gId) * 10);
@@ -5268,23 +5423,23 @@ function getGiantShinyVariant(monId) {
  const code = dec > 0 ? dec : savedCode;
  if (!code) return null;
  return SHINY_CONFIG.variants.find(v => v.code === code) || SHINY_CONFIG.variants[0];
-}
+ }
 
- // 도감 번호 포맷터 (7 -> "No.007", 10143 -> "No.G-143", 100034 -> "No.100034.5")
+ // 도감 번호 포맷터 (7 -> "No.007", 10143 -> "No.G-143", 100195 -> "No.100195", 110195 -> "No.G-100195")
  function formatDexNo(monId) {
  const numId = normalizeSpecialMonId(monId);
- if (numId >= SPECIAL_100K_OFFSET) {
- const baseId = Math.floor(numId);
- const gVar = getGiantShinyVariant(numId);
- const dec = gVar ? gVar.code : Math.round((numId - baseId) * 10);
- return dec > 0 ? `No.${baseId}.${dec}` : `No.${baseId}`;
- }
  if (isGiantMonsterId(numId)) {
  const gBase = toBaseMonsterId(numId);
  const gVar = getGiantShinyVariant(numId);
  const dec = gVar ? gVar.code : Math.round((numId - Math.floor(numId)) * 10);
- const baseStr = String(gBase).padStart(3, '0');
+ const baseStr = gBase >= SPECIAL_100K_OFFSET ? String(gBase) : String(gBase).padStart(3, '0');
  return dec > 0 ? `No.G-${baseStr}.${dec}` : `No.G-${baseStr}`;
+ }
+ if (numId >= SPECIAL_100K_OFFSET) {
+ const baseId = Math.floor(numId);
+ const sVar = getShinyVariantById(numId);
+ const dec = sVar ? sVar.code : Math.round((numId - baseId) * 10);
+ return dec > 0 ? `No.${baseId}.${dec}` : `No.${baseId}`;
  }
  const baseId = Math.floor(numId);
  const dec = Math.round((numId - baseId) * 10);
@@ -5637,11 +5792,12 @@ const chosenBattle = createFormattedBattle(currentMapId, biomeType);
       ? (isShadowMon ? 0 : ((currentUser.inventory && currentUser.inventory.stars && Number(currentUser.inventory.stars[activeMonster.id])) || 1))
       : 0;
     // 🌟 이미 잡았지만 1~2성인 포켓몬은 3성(★★★) 승급 배틀 대상!
-    const isPromotionBattle = isAlreadyCaught && !isShadowMon && currentStar < 3;
+ const isPromotionBattle = isAlreadyCaught && !isShadowMon && currentStar < 3;
 
-    battleState.active = true;
-    battleState.isBoss = false;
-    battleState.usedMasterball = false;
+ battleState.active = true;
+ battleState.isBoss = false;
+ battleState.isPromotion = isPromotionBattle;
+ battleState.usedMasterball = false;
     battleState.gymData = null;
     battleState.monster = activeMonster;
     battleState.battleData = chosenBattle;
@@ -5922,14 +6078,17 @@ const chosenBattle = createFormattedBattle(currentMapId, biomeType);
     pWrap.style.display = 'flex';
 
     const hudBox = pWrap.querySelector('.partner-hud');
-    if (justLeveledUp && hudBox) {
-      hudBox.style.transform = 'scale(1.08)';
-      hudBox.style.borderColor = '#06d6a0';
-      setTimeout(() => {
-        hudBox.style.transform = 'scale(1)';
-        hudBox.style.borderColor = '#ffd166';
-      }, 450);
-    }
+ if (hudBox && typeof applyPartnerFrameClass === 'function') {
+ applyPartnerFrameClass(hudBox, invAura.equipped_partner_frame || '');
+ }
+ if (justLeveledUp && hudBox) {
+ hudBox.style.transform = 'scale(1.08)';
+ hudBox.style.borderColor = '#06d6a0';
+ setTimeout(() => {
+ hudBox.style.transform = 'scale(1)';
+ hudBox.style.borderColor = '#ffd166';
+ }, 450);
+ }
   }
 
 // 🌟 이로치 조우 시 변색 고유 컬러로 반짝이는 스파클 이펙트
@@ -6667,26 +6826,47 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     setTimeout(() => badge.remove(), 1750);
   }
 
-  // 3) 포획 성공 시 도감 등록 모달 팝업 (투척 판정 차등 보상 통합)
-  function triggerCaptureSequence() {
-    isAnswerLocked = true;
-    document.getElementById('b-dialog-text').innerText = `가라! 몬스터볼 투척!`;
-    const ball = document.getElementById('pokeball-actor');
-    const enemyImg = document.getElementById('b-enemy-sprite');
-    const mistakes = battleState.battleMistakes || 0;
+  // 3) 포획 성공 시 도감 등록 모달 팝업 (투척 판정 차등 보상 + 커스텀 몬스터볼 스킨 연출 통합)
+ function triggerCaptureSequence() {
+ isAnswerLocked = true;
+ const activeBallSkin = (!battleState.usedMasterball && typeof getEquippedBallSkinObj === 'function')
+ ? getEquippedBallSkinObj(currentUser.inventory)
+ : null;
 
-    ball.style.display = 'block';
-    ball.className = 'ball-throw';
+ document.getElementById('b-dialog-text').innerText = activeBallSkin
+ ? `가라! [${activeBallSkin.name}] 투척!`
+ : `가라! 몬스터볼 투척!`;
+ const ball = document.getElementById('pokeball-actor');
+ const enemyImg = document.getElementById('b-enemy-sprite');
+ const mistakes = battleState.battleMistakes || 0;
 
-    setTimeout(() => {
-      enemyImg.style.transition = 'all 0.3s ease';
-      enemyImg.style.transform = 'scale(0.1)';
-      enemyImg.style.opacity = '0';
-      // 🌟 몬스터볼 명중 순간 투척 판정 배너 출력 (관장전 제외)
-      if (!battleState.isBoss) {
-        showThrowJudgmentFx(mistakes);
-      }
-    }, 600);
+ if (ball) {
+ ball.src = battleState.usedMasterball
+ ? 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/master-ball.png'
+ : (activeBallSkin ? activeBallSkin.sprite : 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png');
+ ball.style.filter = battleState.usedMasterball
+ ? 'drop-shadow(0 0 12px #c77dff)'
+ : (activeBallSkin ? activeBallSkin.glowFilter : 'drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4))');
+ ball.style.display = 'block';
+ ball.className = activeBallSkin ? 'ball-throw-spin' : 'ball-throw';
+ }
+
+ if (activeBallSkin && typeof playCustomBallTrailFx === 'function') {
+ playCustomBallTrailFx(activeBallSkin);
+ }
+
+ setTimeout(() => {
+ enemyImg.style.transition = 'all 0.3s ease';
+ enemyImg.style.transform = 'scale(0.1)';
+ enemyImg.style.opacity = '0';
+ if (activeBallSkin && typeof spawnCustomBallCaptureFx === 'function') {
+ spawnCustomBallCaptureFx(activeBallSkin);
+ }
+ // 🌟 몬스터볼 명중 순간 투척 판정 배너 출력 (관장전 제외)
+ if (!battleState.isBoss) {
+ showThrowJudgmentFx(mistakes);
+ }
+ }, 600);
 
     setTimeout(() => {
       ball.className = 'ball-shake';
@@ -6812,16 +6992,17 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       // 🌟 [투척 판정 차등 보상] 3성 완성 재포획은 사탕 1개 상한 유지(대신 친밀도 +20)
       let throwBonusTag = battleState.usedMasterball ? '🟣 마스터볼 포획!' : '';
       if (!battleState.usedMasterball) {
-        if (mistakes === 0) {
-          if (!isAlready3Star) {
-            gainCandy += 1;
-            throwBonusTag = '✨ EXCELLENT! 사탕 +1';
-          } else {
-            addPokemonFriendship(targetMonId, 20);
-            if (currentUser.partner_id && Number(currentUser.partner_id) !== targetMonId) addPokemonFriendship(currentUser.partner_id, 20);
-            throwBonusTag = '✨ EXCELLENT! 친밀도 +20';
-          }
-        } else if (mistakes === 1) {
+ if (mistakes === 0) {
+ currentUser.inventory.excellent_catch_count = (Number(currentUser.inventory.excellent_catch_count) || 0) + 1;
+ if (!isAlready3Star) {
+ gainCandy += 1;
+ throwBonusTag = '✨ EXCELLENT! 사탕 +1';
+ } else {
+ addPokemonFriendship(targetMonId, 20);
+ if (currentUser.partner_id && Number(currentUser.partner_id) !== targetMonId) addPokemonFriendship(currentUser.partner_id, 20);
+ throwBonusTag = '✨ EXCELLENT! 친밀도 +20';
+ }
+ } else if (mistakes === 1) {
           if (currentUser.inventory.incubator_active) {
             const maxP = Number(currentUser.inventory.egg_max) || 10;
             currentUser.inventory.egg_progress = Math.min(maxP, (Number(currentUser.inventory.egg_progress) || 0) + 1);
@@ -6864,12 +7045,17 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       }
 
       const prevStars = currentUser.inventory.stars[targetMonId] || 0;
-      let isUpgraded = false;
+ let isUpgraded = false;
 
-      if (earnedStars > prevStars) {
-        currentUser.inventory.stars[targetMonId] = earnedStars;
-        if (prevStars > 0) isUpgraded = true;
-      }
+ if (earnedStars > prevStars) {
+ currentUser.inventory.stars[targetMonId] = earnedStars;
+ if (prevStars > 0) {
+ isUpgraded = true;
+ if (earnedStars >= 3 && (battleState.isPromotion || prevStars < 3)) {
+ currentUser.inventory.star3_promo_count = (Number(currentUser.inventory.star3_promo_count) || 0) + 1;
+ }
+ }
+ }
 
       if (!currentUser.inventory.shinies) currentUser.inventory.shinies = [];
       if (battleState.isShiny && !currentUser.inventory.shinies.includes(targetMonId)) {
@@ -7159,14 +7345,22 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
     showToast("👑 전당등록 완료! 당신은 진정한 포켓몬 수학 챔피언입니다!");
   }
 
-  // 캔버스 폭죽 렌더러
-  function runConfettiFireworks() {
-    const cvs = document.getElementById('confetti-canvas');
-    cvs.width = cvs.parentElement.clientWidth;
-    cvs.height = cvs.parentElement.clientHeight;
-    const c = cvs.getContext('2d');
-    const colors = ['#f72585', '#7209b7', '#3a0ca3', '#4361ee', '#4cc9f0', '#ffd166', '#fff'];
-    const particles = [];
+  // 캔버스 폭죽 렌더러 (장착한 커스텀 몬스터볼 스킨 컬러 팔레트 반영)
+ function runConfettiFireworks(overrideColors) {
+ const cvs = document.getElementById('confetti-canvas');
+ if (!cvs || !cvs.parentElement) return;
+ cvs.width = cvs.parentElement.clientWidth;
+ cvs.height = cvs.parentElement.clientHeight;
+ const c = cvs.getContext('2d');
+ const equippedBall = (typeof getEquippedBallSkinObj === 'function')
+ ? getEquippedBallSkinObj(currentUser && currentUser.inventory)
+ : null;
+ const colors = Array.isArray(overrideColors) && overrideColors.length > 0
+ ? overrideColors
+ : (equippedBall && Array.isArray(equippedBall.confettiColors)
+ ? equippedBall.confettiColors
+ : ['#f72585', '#7209b7', '#3a0ca3', '#4361ee', '#4cc9f0', '#ffd166', '#fff']);
+ const particles = [];
 
     for (let i = 0; i < 75; i++) {
       particles.push({
@@ -9995,12 +10189,19 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
       extraDesc = `부화 게이지 +${b.eggGain}, 친밀도 +${b.friendGain}`;
     }
 
-    currentUser.candy_count = (Number(currentUser.candy_count) || 0) + totalCandy;
-    currentUser.inventory.bp = (Number(currentUser.inventory.bp) || 0) + totalBp;
-    const coinGranted = (typeof addStudyCoins === 'function')
-      ? addStudyCoins(b.studyCoin)
-      : ((currentUser.inventory.study_coins = (Number(currentUser.inventory.study_coins) || 0) + (Number(b.studyCoin) || 0)), Number(b.studyCoin) || 0);
-    currentUser.inventory.last_timeattack_date = getTaKstDateStr();
+    const solvedCorrect = Math.max(0, Number(timeAttackState.correctCount) || 0);
+ currentUser.inventory.ta_total_correct = (Number(currentUser.inventory.ta_total_correct) || 0) + solvedCorrect;
+ currentUser.inventory.ta_clean_completes = (Number(currentUser.inventory.ta_clean_completes) || 0) + 1;
+ if (timeAttackState.isWeakUnit && solvedCorrect >= 10) {
+ currentUser.inventory.ta_weak_10plus_completes = (Number(currentUser.inventory.ta_weak_10plus_completes) || 0) + 1;
+ }
+
+ currentUser.candy_count = (Number(currentUser.candy_count) || 0) + totalCandy;
+ currentUser.inventory.bp = (Number(currentUser.inventory.bp) || 0) + totalBp;
+ const coinGranted = (typeof addStudyCoins === 'function')
+ ? addStudyCoins(b.studyCoin)
+ : ((currentUser.inventory.study_coins = (Number(currentUser.inventory.study_coins) || 0) + (Number(b.studyCoin) || 0)), Number(b.studyCoin) || 0);
+ currentUser.inventory.last_timeattack_date = getTaKstDateStr();
 
     timeAttackState.rewardClaimed = true;
     timeAttackState.finished = false;
@@ -10290,8 +10491,18 @@ document.getElementById('b-dialog-text').innerHTML = `${formattedDesc}${previewH
  ? `<span style="background:#d90429; color:#fff; padding:0 3px; border-radius:3px; font-weight:bold;">+${pUpgLv}강</span>`
  : '';
 
+ const pFrameId = String((uInv && uInv.equipped_partner_frame) || user.equipped_partner_frame || '').trim();
+ const pFrameObj = (typeof PARTNER_FRAME_SKINS !== 'undefined')
+ ? PARTNER_FRAME_SKINS.find(f => f.frame_id === pFrameId)
+ : null;
+ const pFrameClass = pFrameObj ? `partner-frame-box ${pFrameObj.cssClass}` : '';
+ const pFrameOrnAttr = pFrameObj ? `data-frame-ornament="${pFrameObj.ornament}"` : '';
+
  partnerBadgeHtml = `
- <span style="display:inline-flex; align-items:center; gap:3px; background:#252b42; border:1px solid #ffd166; border-radius:4px; padding:1px 5px; margin-left:4px; font-size:8.5px; color:#ffd166;">
+ <span class="hall-partner-badge ${pFrameClass}" ${pFrameOrnAttr}
+ onclick="event.stopPropagation(); openRankerPartnerModal('${String(user.id).replace(/'/g, "\\'")}')"
+ title="클릭하여 ${user.name}님의 대표 파트너 상세 카드 보기"
+ style="display:inline-flex; align-items:center; gap:3px; background:#252b42; border:1px solid #ffd166; border-radius:5px; padding:1px 6px; margin-left:4px; font-size:8.5px; color:#ffd166; cursor:pointer;">
  <img src="${pSrc}" onerror="this.onerror=null; this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pBaseId}.png';" alt="partner" class="${shinyCls}" style="width:20px; height:20px; object-fit:contain; image-rendering:pixelated; animation:none;">
  <span>${pDisplayName}</span>
  ${pUpgHtml}
@@ -10665,45 +10876,47 @@ const fallbackLabels = {
   }
 
   function getCanonicalMonsterDisplayName(monId, rawNameHint) {
-    const numId = Number(monId);
-    if (!Number.isFinite(numId) || numId <= 0) return rawNameHint || '포켓몬';
-    const isGiant = (typeof isGiantMonsterId === 'function') ? isGiantMonsterId(numId) : (numId >= 10000 && numId < 100000);
-    const baseId = isGiant
-      ? ((typeof toBaseMonsterId === 'function') ? toBaseMonsterId(numId) : Math.floor(numId - 10000))
-      : Math.floor(numId);
-    const baseMon = (typeof monsterPool !== 'undefined' && Array.isArray(monsterPool))
-      ? monsterPool.find(m => Number(m.id) === Number(numId) || Number(m.id) === Number(baseId))
-      : null;
-    const matchedNpc = (!isGiant && typeof npcPool !== 'undefined' && Array.isArray(npcPool))
-      ? npcPool.find(npc => {
-          if (String(npc.type || '').toLowerCase().trim() !== 'raid') return false;
-          const parsed = parseInt(String(npc.reward_val || '').split(':')[0].replace(/[^0-9]/g, ''), 10);
-          return !isNaN(parsed) && parsed === baseId;
-        })
-      : null;
-    const variant = isGiant
-      ? ((typeof getGiantShinyVariant === 'function') ? getGiantShinyVariant(numId) : null)
-      : ((typeof getShinyVariantById === 'function') ? getShinyVariantById(numId) : null);
+ const numId = (typeof normalizeSpecialMonId === 'function') ? normalizeSpecialMonId(monId) : Number(monId);
+ if (!Number.isFinite(numId) || numId <= 0) return rawNameHint || '포켓몬';
+ const isGiant = (typeof isGiantMonsterId === 'function')
+ ? isGiantMonsterId(numId)
+ : ((numId >= 10000 && numId < 100000) || (numId >= 110000 && numId < 200000));
+ const baseId = isGiant
+ ? ((typeof toBaseMonsterId === 'function') ? toBaseMonsterId(numId) : Math.floor(numId - 10000))
+ : Math.floor(numId);
+ const baseMon = (typeof monsterPool !== 'undefined' && Array.isArray(monsterPool))
+ ? monsterPool.find(m => Number(m.id) === Number(baseId) || Number(m.id) === Math.floor(numId))
+ : null;
+ const matchedNpc = (isGiant && baseId < 100000 && typeof npcPool !== 'undefined' && Array.isArray(npcPool))
+ ? npcPool.find(npc => {
+ if (String(npc.type || '').toLowerCase().trim() !== 'raid') return false;
+ const parsed = parseInt(String(npc.reward_val || '').split(':')[0].replace(/[^0-9]/g, ''), 10);
+ return !isNaN(parsed) && parsed === baseId;
+ })
+ : null;
+ const variant = isGiant
+ ? ((typeof getGiantShinyVariant === 'function') ? getGiantShinyVariant(numId) : null)
+ : ((typeof getShinyVariantById === 'function') ? getShinyVariantById(numId) : null);
 
-    const sourceText = [
-      rawNameHint,
-      baseMon && baseMon.name,
-      matchedNpc && matchedNpc.name
-    ].filter(Boolean).join(' ');
-    const cleanName = cleanMonsterBaseName(
-      rawNameHint || (baseMon && baseMon.name) || (matchedNpc && matchedNpc.name),
-      baseId
-    );
-    const isGigantamax = /초거다이|거다이/.test(sourceText);
-    const isSpecial100k = Number(baseId) >= ((typeof SPECIAL_100K_OFFSET !== 'undefined') ? SPECIAL_100K_OFFSET : 100000);
+ const rawDisplay = String((baseMon && baseMon.name) || rawNameHint || (matchedNpc && matchedNpc.name) || '').trim();
+ const prefixParts = [];
+ if (variant && variant.prefix) prefixParts.push(String(variant.prefix).trim());
 
-    const prefixParts = [];
-    if (variant && variant.prefix) prefixParts.push(String(variant.prefix).trim());
-    if (isGiant) {
-      prefixParts.push((isGigantamax && isSpecial100k) ? '초거다이' : '거대');
-    }
-    return prefixParts.length > 0 ? `${prefixParts.join(' ')} ${cleanName}` : cleanName;
-  }
+ // 거대화되지 않은 일반/특수 포켓몬(100000~109999 포함)은 원본 이름 그대로 유지 ('거대' 미부착)
+ if (!isGiant) {
+ const plainName = rawDisplay.replace(/^(?:✨\s*)?(?:금색|알비노|에메랄드|루비|다크)\s*/g, '').trim() || `포켓몬 No.${baseId}`;
+ return prefixParts.length > 0 ? `${prefixParts.join(' ')} ${plainName}` : plainName;
+ }
+
+ // +10000 거대화된 개체(10000~99999 또는 110000~199999): 특수 거다이 포켓몬은 '초거다이', 그 외는 '거대'
+ const sourceText = [rawNameHint, baseMon && baseMon.name, matchedNpc && matchedNpc.name].filter(Boolean).join(' ');
+ const cleanName = cleanMonsterBaseName(rawDisplay, baseId);
+ const isGigantamax = /초거다이|거다이/.test(sourceText);
+ const isSpecial100k = Number(baseId) >= ((typeof SPECIAL_100K_OFFSET !== 'undefined') ? SPECIAL_100K_OFFSET : 100000);
+
+ prefixParts.push((isGigantamax && isSpecial100k) ? '초거다이' : '거대');
+ return `${prefixParts.join(' ')} ${cleanName}`;
+ }
 
   function normalizeMonKey(rawKey) {
     const num = Number(rawKey);
@@ -13708,7 +13921,441 @@ function showToast(msg) {
  }
  ];
 
-  let currentShopTab = 'candy';
+ // 🌟 대표 파트너 액자 프레임 8종 (단원 정답률과 무관한 학습 성취 조건)
+ const PARTNER_FRAME_SKINS = [
+ {
+ frame_id: "frame_wood",
+ name: "초원 나무 액자",
+ icon: "🌿",
+ ornament: "🍃",
+ cssClass: "pframe-wood",
+ shopTab: "candy",
+ candyCost: 35,
+ reqText: "EXCELLENT(0오답) 포획 15회 이상",
+ desc: "싱그러운 원목 결 위에 새싹이 돋아나는 천연 나무 액자",
+ checkUnlock: (m) => ({ ok: m.excellentCatchCount >= 15, progress: `EXCELLENT ${m.excellentCatchCount}/15회` })
+ },
+ {
+ frame_id: "frame_prism",
+ name: "크리스탈 프리즘 액자",
+ icon: "💎",
+ ornament: "💠",
+ cssClass: "pframe-prism",
+ shopTab: "study",
+ coinCost: 7,
+ reqText: "주관식 약점특훈 누적 9문제 정답",
+ desc: "영롱한 다면체 프리즘 광택이 감도는 수리 결정 액자",
+ checkUnlock: (m) => ({ ok: m.cipherCorrectCount >= 9, progress: `약점특훈 정답 ${m.cipherCorrectCount}/9문제` })
+ },
+ {
+ frame_id: "frame_volt",
+ name: "전류 코일 액자",
+ icon: "⚡",
+ ornament: "⚡",
+ cssClass: "pframe-volt",
+ shopTab: "dual",
+ coinCost: 6,
+ bpCost: 90,
+ reqText: "야생 배틀 최대 연승 10연승 달성",
+ desc: "고전압 플라즈마 코일이 맥동하며 스파크를 내뿜는 액자",
+ checkUnlock: (m) => ({ ok: m.maxCombo >= 10, progress: `최대 연승 ${m.maxCombo}/10연승` })
+ },
+ {
+ frame_id: "frame_laurel",
+ name: "챔피언 월계관 액자",
+ icon: "🏛️",
+ ornament: "🌿",
+ cssClass: "pframe-laurel",
+ shopTab: "dual",
+ coinCost: 10,
+ bpCost: 180,
+ reqText: "그림자 포켓몬 정화 8마리 완료",
+ desc: "신전의 승리를 상징하는 황금 월계수 잎이 감싸는 명예 액자",
+ checkUnlock: (m) => ({ ok: m.purifiedCount >= 8, progress: `그림자 정화 ${m.purifiedCount}/8마리` })
+ },
+ {
+ frame_id: "frame_magma",
+ name: "마그마 코어 액자",
+ icon: "🌋",
+ ornament: "🔥",
+ cssClass: "pframe-magma",
+ shopTab: "bp",
+ bpCost: 140,
+ reqText: "3단계(심화) 문제 누적 25정답 달성",
+ desc: "심부 용암의 붉은 열기가 이글거리는 화산석 코어 액자",
+ checkUnlock: (m) => ({ ok: m.phase3CorrectCount >= 25, progress: `3단계 심화 ${m.phase3CorrectCount}/25정답` })
+ },
+ {
+ frame_id: "frame_coral",
+ name: "심해 산호 액자",
+ icon: "🪸",
+ ornament: "🐚",
+ cssClass: "pframe-coral",
+ shopTab: "study",
+ coinCost: 8,
+ reqText: "오답 히트맵 극복 훈련 누적 12문제 정답",
+ desc: "비취빛 심해 산호와 진주빛 광채가 어우러진 해양 액자",
+ checkUnlock: (m) => ({ ok: m.heatmapRetryCount >= 12, progress: `히트맵 극복 ${m.heatmapRetryCount}/12문제` })
+ },
+ {
+ frame_id: "frame_nebula",
+ name: "성운 천체 액자",
+ icon: "🌌",
+ ornament: "🪐",
+ cssClass: "pframe-nebula",
+ shopTab: "dual",
+ coinCost: 9,
+ bpCost: 140,
+ reqText: "120초 타임어택 누적 30문제 정답 달성",
+ desc: "보랏빛 성운과 은하 별빛이 일렁이는 신비의 천체 액자",
+ checkUnlock: (m) => ({ ok: m.taTotalCorrect >= 30, progress: `타임어택 정답 ${m.taTotalCorrect}/30문제` })
+ },
+ {
+ frame_id: "frame_emperor",
+ name: "골드 엠페러 액자",
+ icon: "👑",
+ ornament: "👑",
+ cssClass: "pframe-emperor",
+ shopTab: "dual",
+ coinCost: 14,
+ bpCost: 250,
+ reqText: "그림자 정화 15마리 + 3단계 심화 50정답 동시 달성",
+ desc: "찬란한 황금빛 파동이 흐르는 최상위 제왕 전용 액자",
+ checkUnlock: (m) => ({
+ ok: m.purifiedCount >= 15 && m.phase3CorrectCount >= 50,
+ progress: `정화 ${m.purifiedCount}/15 · 3단계 ${m.phase3CorrectCount}/50`
+ })
+ }
+ ];
+
+ function makeCustomBallSvgDataUri(topA, topB, bandColor, coreGlow, emblemSvg) {
+ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+ <defs>
+ <radialGradient id="topG" cx="35%" cy="28%" r="70%">
+ <stop offset="0%" stop-color="${topA}"/>
+ <stop offset="100%" stop-color="${topB}"/>
+ </radialGradient>
+ <linearGradient id="botG" x1="0%" y1="0%" x2="0%" y2="100%">
+ <stop offset="0%" stop-color="#f8fafc"/>
+ <stop offset="100%" stop-color="#cbd5e1"/>
+ </linearGradient>
+ </defs>
+ <circle cx="32" cy="32" r="28" fill="url(#botG)" stroke="#0f172a" stroke-width="4"/>
+ <path d="M4,32 A28,28 0 0,1 60,32 Z" fill="url(#topG)" stroke="#0f172a" stroke-width="3"/>
+ ${emblemSvg || ''}
+ <rect x="4" y="28.5" width="56" height="7" fill="${bandColor}" stroke="#0f172a" stroke-width="2"/>
+ <circle cx="32" cy="32" r="10.5" fill="${bandColor}" stroke="#0f172a" stroke-width="3"/>
+ <circle cx="32" cy="32" r="6" fill="${coreGlow}" stroke="#0f172a" stroke-width="1.8"/>
+ <ellipse cx="22" cy="16" rx="6" ry="3" transform="rotate(-25 22 16)" fill="#ffffff" opacity="0.65"/>
+ </svg>`;
+ return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+ }
+
+ // 🌟 커스텀 몬스터볼 스킨 8종 (고해상도 메탈릭 쉐이딩 + 전용 궤적·포획 파티클)
+ const CUSTOM_BALL_SKINS = [
+ {
+ ball_id: "ball_gold",
+ name: "골드 하이퍼볼",
+ icon: "🟡",
+ shopTab: "candy",
+ candyCost: 50,
+ reqText: "EXCELLENT(0오답) 포획 30회 이상",
+ desc: "황금 H-밴드가 각인된 정밀 포획 전용 하이퍼볼",
+ trailColors: ["#fde047", "#f59e0b", "#fef08a"],
+ burstIcons: ["✨", "💛", "⭐", "✦"],
+ confettiColors: ["#fde047", "#f59e0b", "#ffffff", "#fbbf24"],
+ glowFilter: "drop-shadow(0 0 12px #facc15) drop-shadow(0 0 22px #f59e0b)",
+ sprite: makeCustomBallSvgDataUri("#fde047", "#b45309", "#1e293b", "#fef08a", `<path d="M18,8 V24 M46,8 V24 M18,16 H46" stroke="#fef08a" stroke-width="3.5" fill="none"/>`),
+ checkUnlock: (m) => ({ ok: m.excellentCatchCount >= 30, progress: `EXCELLENT ${m.excellentCatchCount}/30회` })
+ },
+ {
+ ball_id: "ball_sakura",
+ name: "체리블라썸 볼",
+ icon: "🌸",
+ shopTab: "study",
+ coinCost: 6,
+ reqText: "일일 10제(정답률 60%+) 달성 누적 7일",
+ desc: "투척 시 분홍빛 벚꽃 잎이 흩날리는 봄바람 몬스터볼",
+ trailColors: ["#fbcfe8", "#f472b6", "#ffe4e6"],
+ burstIcons: ["🌸", "🌷", "✨", "💗"],
+ confettiColors: ["#f472b6", "#fbcfe8", "#fda4af", "#ffffff"],
+ glowFilter: "drop-shadow(0 0 12px #f472b6) drop-shadow(0 0 22px #fbcfe8)",
+ sprite: makeCustomBallSvgDataUri("#fbcfe8", "#db2777", "#831843", "#fce7f3", `<circle cx="22" cy="18" r="3" fill="#fff1f2"/><circle cx="42" cy="18" r="3" fill="#fff1f2"/><circle cx="32" cy="12" r="2.5" fill="#fff1f2"/>`),
+ checkUnlock: (m) => ({ ok: m.dailyCoinDays >= 7, progress: `일일 10제 달성 ${m.dailyCoinDays}/7일` })
+ },
+ {
+ ball_id: "ball_magma",
+ name: "크림슨 마그마볼",
+ icon: "🔥",
+ shopTab: "bp",
+ bpCost: 160,
+ reqText: "120초 타임어택 오답 10회 실격 없이 3회 완주",
+ desc: "균열 사이로 용암 빛이 새어 나오는 작열의 마그마볼",
+ trailColors: ["#fb923c", "#ef4444", "#fde047"],
+ burstIcons: ["🔥", "💥", "☄️", "✨"],
+ confettiColors: ["#ef4444", "#f97316", "#fde047", "#7f1d1d"],
+ glowFilter: "drop-shadow(0 0 13px #ef4444) drop-shadow(0 0 24px #f97316)",
+ sprite: makeCustomBallSvgDataUri("#ef4444", "#450a0a", "#1c1917", "#fb923c", `<path d="M16,24 L24,14 L32,21 L40,12 L48,24" stroke="#fde047" stroke-width="2.5" fill="none"/>`),
+ checkUnlock: (m) => ({ ok: m.taCleanCompletes >= 3, progress: `타임어택 완주 ${m.taCleanCompletes}/3회` })
+ },
+ {
+ ball_id: "ball_galaxy",
+ name: "갤럭시 네온볼",
+ icon: "🪐",
+ shopTab: "dual",
+ coinCost: 9,
+ bpCost: 150,
+ reqText: "골든 피버(3연속 정답) 누적 10회 발동",
+ desc: "우주 성운과 네온 고리가 빛나는 차원 도약 몬스터볼",
+ trailColors: ["#e879f9", "#38bdf8", "#818cf8"],
+ burstIcons: ["🪐", "🌌", "✨", "💜"],
+ confettiColors: ["#c084fc", "#38bdf8", "#f472b6", "#e0e7ff"],
+ glowFilter: "drop-shadow(0 0 13px #c084fc) drop-shadow(0 0 24px #38bdf8)",
+ sprite: makeCustomBallSvgDataUri("#7e22ce", "#1e1b4b", "#0f172a", "#38bdf8", `<ellipse cx="32" cy="17" rx="16" ry="5" transform="rotate(-14 32 17)" stroke="#e879f9" stroke-width="2.2" fill="none"/>`),
+ checkUnlock: (m) => ({ ok: m.feverCount >= 10, progress: `골든 피버 ${m.feverCount}/10회` })
+ },
+ {
+ ball_id: "ball_frost",
+ name: "프로스트 크리스탈볼",
+ icon: "❄️",
+ shopTab: "study",
+ coinCost: 7,
+ reqText: "7일 연속 출석 & 10제 완주 보너스 1회 이상 수령",
+ desc: "투명한 만년설 빙결 결정이 반짝이는 설원 몬스터볼",
+ trailColors: ["#bae6fd", "#38bdf8", "#ffffff"],
+ burstIcons: ["❄️", "💎", "✨", "🩵"],
+ confettiColors: ["#7dd3fc", "#bae6fd", "#ffffff", "#0284c7"],
+ glowFilter: "drop-shadow(0 0 12px #38bdf8) drop-shadow(0 0 22px #bae6fd)",
+ sprite: makeCustomBallSvgDataUri("#bae6fd", "#0369a1", "#0c4a6e", "#e0f2fe", `<path d="M32,9 V23 M25,16 H39 M27,11 L37,21 M37,11 L27,21" stroke="#ffffff" stroke-width="2"/>`),
+ checkUnlock: (m) => ({ ok: m.fiveDayBonusCount >= 1, progress: `연속 완주 보너스 ${m.fiveDayBonusCount}/1회` })
+ },
+ {
+ ball_id: "ball_volt",
+ name: "볼트 썬더볼",
+ icon: "⚡",
+ shopTab: "bp",
+ bpCost: 130,
+ reqText: "3성 승급전 누적 10회 성공",
+ desc: "초고속 전격 궤적을 그리며 날아가는 전류 썬더볼",
+ trailColors: ["#fef08a", "#facc15", "#38bdf8"],
+ burstIcons: ["⚡", "💥", "✨", "💛"],
+ confettiColors: ["#facc15", "#fef08a", "#38bdf8", "#1e293b"],
+ glowFilter: "drop-shadow(0 0 13px #facc15) drop-shadow(0 0 22px #38bdf8)",
+ sprite: makeCustomBallSvgDataUri("#facc15", "#854d0e", "#1e293b", "#38bdf8", `<polygon points="34,8 25,18 32,18 28,26 40,15 33,15" fill="#fef08a"/>`),
+ checkUnlock: (m) => ({ ok: m.star3PromoCount >= 10, progress: `3성 승급 성공 ${m.star3PromoCount}/10회` })
+ },
+ {
+ ball_id: "ball_leaf",
+ name: "에메랄드 리프볼",
+ icon: "🍃",
+ shopTab: "candy",
+ candyCost: 45,
+ reqText: "약점특훈 일일 3제 세트 5회 완주",
+ desc: "신록의 에메랄드 잎맥과 자연의 파동이 깃든 리프볼",
+ trailColors: ["#6ee7b7", "#10b981", "#fef08a"],
+ burstIcons: ["🍃", "🌿", "💚", "✨"],
+ confettiColors: ["#10b981", "#6ee7b7", "#a7f3d0", "#fde047"],
+ glowFilter: "drop-shadow(0 0 12px #10b981) drop-shadow(0 0 22px #6ee7b7)",
+ sprite: makeCustomBallSvgDataUri("#34d399", "#065f46", "#022c22", "#a7f3d0", `<path d="M22,20 Q32,8 42,20 Q32,23 22,20 Z" fill="#fef08a" opacity="0.85"/>`),
+ checkUnlock: (m) => ({ ok: m.cipherSetCount >= 5, progress: `약점특훈 3제 완주 ${m.cipherSetCount}/5회` })
+ },
+ {
+ ball_id: "ball_obsidian",
+ name: "로열 옵시디언볼",
+ icon: "👑",
+ shopTab: "dual",
+ coinCost: 12,
+ bpCost: 220,
+ reqText: "120초 타임어택 취약단원 정답 10문제 이상 완주 3회",
+ desc: "칠흑의 흑요석 외갑과 황금 왕관 문양이 새겨진 궁극 볼",
+ trailColors: ["#fde047", "#a855f7", "#f43f5e"],
+ burstIcons: ["👑", "💎", "✨", "🔥"],
+ confettiColors: ["#fde047", "#a855f7", "#1e1b4b", "#f43f5e"],
+ glowFilter: "drop-shadow(0 0 14px #fde047) drop-shadow(0 0 26px #a855f7)",
+ sprite: makeCustomBallSvgDataUri("#312e81", "#090d16", "#f59e0b", "#fde047", `<polygon points="22,22 25,13 32,19 39,13 42,22" fill="#fde047"/>`),
+ checkUnlock: (m) => ({ ok: m.taWeak10PlusCompletes >= 3, progress: `취약단원 10정답 완주 ${m.taWeak10PlusCompletes}/3회` })
+ }
+ ];
+
+ // 🌟 0/0(NaN) 방어형 해금 지표 집계기
+ function getCosmeticUnlockMetrics(invObj) {
+ const inv = (invObj && typeof invObj === 'object') ? invObj : ((currentUser && currentUser.inventory) || {});
+ const starsObj = (inv.stars && typeof inv.stars === 'object') ? inv.stars : {};
+ const star3Count = Object.values(starsObj).filter(v => (Number(v) || 0) >= 3).length;
+
+ // 3단계(심화) 문제 누적 정답 수 (q_stats × battlePool 조인, 분모 0 방지)
+ const phase3Qids = new Set();
+ (Array.isArray(battlePool) ? battlePool : []).forEach(b => {
+ if (Number(b && b.phase) === 3) {
+ const id = String(b.qid || b.battle_id || b.id || '').trim();
+ if (id) phase3Qids.add(id);
+ }
+ });
+ let phase3Correct = 0;
+ const qStats = (inv.q_stats && typeof inv.q_stats === 'object') ? inv.q_stats : {};
+ Object.entries(qStats).forEach(([qid, pair]) => {
+ if (!phase3Qids.has(String(qid).trim()) || !Array.isArray(pair)) return;
+ const att = Math.max(0, Number(pair[0]) || 0);
+ const wrg = Math.max(0, Number(pair[1]) || 0);
+ phase3Correct += Math.max(0, att - wrg);
+ });
+
+ const purifiedCount = Array.isArray(inv.purified) ? inv.purified.length : 0;
+ const dailyCoinDays = Array.isArray(inv.daily_coin_claimed_dates) ? inv.daily_coin_claimed_dates.length : 0;
+ const fiveDayDatesLen = Array.isArray(inv.five_day_coin_claimed_dates) ? inv.five_day_coin_claimed_dates.length : 0;
+
+ return {
+ excellentCatchCount: Math.max(Number(inv.excellent_catch_count) || 0, star3Count),
+ cipherCorrectCount: Math.max(Number(inv.cipher_correct_count) || 0, Number(inv.daily_drill_count) || 0),
+ maxCombo: Math.max(0, Number(inv.max_combo) || 0),
+ purifiedCount,
+ phase3CorrectCount: phase3Correct,
+ heatmapRetryCount: Math.max(0, Number(inv.heatmap_retry_count) || 0),
+ taTotalCorrect: Math.max(0, Number(inv.ta_total_correct) || 0),
+ dailyCoinDays,
+ taCleanCompletes: Math.max(0, Number(inv.ta_clean_completes) || 0),
+ feverCount: Math.max(0, Number(inv.fever_count) || 0),
+ fiveDayBonusCount: Math.max(Number(inv.five_day_bonus_count) || 0, fiveDayDatesLen, inv.five_day_coin_claimed ? 1 : 0),
+ star3PromoCount: Math.max(Number(inv.star3_promo_count) || 0, star3Count),
+ cipherSetCount: Math.max(0, Number(inv.cipher_set_count) || 0),
+ taWeak10PlusCompletes: Math.max(0, Number(inv.ta_weak_10plus_completes) || 0)
+ };
+ }
+
+ function applyPartnerFrameClass(el, frameId) {
+ if (!el) return;
+ PARTNER_FRAME_SKINS.forEach(f => el.classList.remove(f.cssClass));
+ el.classList.remove('partner-frame-box');
+ el.removeAttribute('data-frame-ornament');
+ const fObj = PARTNER_FRAME_SKINS.find(f => f.frame_id === String(frameId || '').trim());
+ if (fObj) {
+ el.classList.add('partner-frame-box', fObj.cssClass);
+ el.setAttribute('data-frame-ornament', fObj.ornament);
+ }
+ }
+
+ function getEquippedBallSkinObj(invObj) {
+ const inv = (invObj && typeof invObj === 'object') ? invObj : ((currentUser && currentUser.inventory) || {});
+ const bId = String(inv.equipped_ball_skin || '').trim();
+ return CUSTOM_BALL_SKINS.find(b => b.ball_id === bId) || null;
+ }
+
+ function playCustomBallTrailFx(skinObj) {
+ if (!skinObj) return;
+ const arena = document.querySelector('.battle-top-arena');
+ if (!arena) return;
+ const colors = skinObj.trailColors || ['#ffd166', '#ffffff'];
+ for (let i = 0; i < 8; i++) {
+ setTimeout(() => {
+ const dot = document.createElement('div');
+ dot.className = 'ball-trail-dot';
+ const t = i / 7;
+ const xPct = 24 + t * 54;
+ const yPct = 76 - Math.sin(t * Math.PI) * 34 - t * 44;
+ const c = colors[i % colors.length];
+ dot.style.left = `${xPct}%`;
+ dot.style.top = `${yPct}%`;
+ dot.style.background = c;
+ dot.style.boxShadow = `0 0 10px ${c}, 0 0 18px ${c}`;
+ arena.appendChild(dot);
+ setTimeout(() => dot.remove(), 600);
+ }, i * 65);
+ }
+ }
+
+ function spawnCustomBallCaptureFx(skinObj) {
+ if (!skinObj) return;
+ const zone = document.querySelector('.enemy-zone') || document.querySelector('.battle-top-arena');
+ if (!zone) return;
+ const icons = skinObj.burstIcons || ['✨', '⭐'];
+ for (let i = 0; i < 12; i++) {
+ const p = document.createElement('div');
+ p.className = 'ball-burst-particle';
+ const angle = (Math.PI * 2 * i) / 12;
+ const dist = 42 + (i % 3) * 18;
+ p.style.setProperty('--dx', `${Math.round(Math.cos(angle) * dist)}px`);
+ p.style.setProperty('--dy', `${Math.round(Math.sin(angle) * dist)}px`);
+ p.style.left = '50%';
+ p.style.top = '45%';
+ p.style.fontSize = i % 2 === 0 ? '18px' : '14px';
+ p.textContent = icons[i % icons.length];
+ zone.appendChild(p);
+ setTimeout(() => p.remove(), 900);
+ }
+ }
+
+ // 🌟 전당 TOP 10 랭커 파트너 클릭 시 상세 카드 모달 열기 (랭커의 액자 프레임 외곽 적용)
+ function openRankerPartnerModal(studentId) {
+ const list = Array.isArray(cachedLeaderboardData) ? cachedLeaderboardData : [];
+ const target = list.find(u => String(u.student_id) === String(studentId))
+ || (String(currentUser.student_id) === String(studentId) ? currentUser : null);
+ if (!target) return;
+
+ const inv = (typeof target.inventory === 'string')
+ ? JSON.parse(target.inventory || '{}')
+ : (target.inventory || {});
+ const pRaw = target.partner_id || inv.partner_id;
+ if (!pRaw) return;
+
+ const pNumId = Number(pRaw);
+ const isGiantP = isGiantMonsterId(pNumId);
+ const pBaseId = isGiantP ? toBaseMonsterId(pNumId) : Math.floor(pNumId);
+ const pVariant = isGiantP ? getGiantShinyVariant(pNumId) : getShinyVariantById(pNumId);
+ const pMon = monsterPool.find(m => Number(m.id) === pBaseId);
+ const pDisplayName = getCanonicalMonsterDisplayName(pNumId, pMon && pMon.name);
+ const pSrc = (pMon && pMon.sprite) || `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pBaseId}.png`;
+ const shinyCls = pVariant ? pVariant.cssClass : '';
+
+ const upgLv = (inv.upgrades && Number(inv.upgrades[pNumId])) || 0;
+ const isShadow = !!(inv.shadows && inv.shadows[pNumId]);
+ const starRaw = (inv.stars && inv.stars[pNumId] !== undefined) ? Number(inv.stars[pNumId]) : 1;
+ const starCnt = Math.min(3, Math.max(1, starRaw || 1));
+ const friendMap = inv.mon_friendship || {};
+ const friendVal = friendMap[String(pNumId)] !== undefined ? Number(friendMap[String(pNumId)]) : (Number(inv.friendship) || 20);
+ const solveMap = inv.partner_solves || {};
+ const solveCnt = Number(solveMap[pNumId] ?? solveMap[String(pNumId)]) || 0;
+
+ const frameId = String(inv.equipped_partner_frame || target.equipped_partner_frame || '').trim();
+ const frameObj = PARTNER_FRAME_SKINS.find(f => f.frame_id === frameId);
+
+ const modal = document.getElementById('ranker-partner-modal');
+ const cardBox = document.getElementById('ranker-partner-card-box');
+ const ownerEl = document.getElementById('rp-modal-owner');
+ const bodyEl = document.getElementById('rp-modal-body');
+ if (!modal || !cardBox || !ownerEl || !bodyEl) return;
+
+ PARTNER_FRAME_SKINS.forEach(f => cardBox.classList.remove(f.cssClass));
+ cardBox.removeAttribute('data-frame-ornament');
+ if (frameObj) {
+ cardBox.classList.add(frameObj.cssClass);
+ cardBox.setAttribute('data-frame-ornament', frameObj.ornament);
+ }
+
+ ownerEl.innerText = `👑 ${target.student_id} ${target.student_name}님의 파트너`;
+ bodyEl.innerHTML = `
+ <div style="font-size:10px; color:#cbd5e1;">${formatDexNo(pNumId)} · ${(pMon && pMon.type ? String(pMon.type).toUpperCase() : 'PARTNER')}</div>
+ <img src="${pSrc}" onerror="this.onerror=null; this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pBaseId}.png';"
+ class="${shinyCls}" style="width:92px; height:92px; object-fit:contain; image-rendering:pixelated; filter:drop-shadow(0 6px 8px rgba(0,0,0,0.6));">
+ <div style="font-size:15px; font-weight:bold; color:#fff;">
+ ${pDisplayName} ${upgLv > 0 ? `<span style="background:#d90429; color:#fff; font-size:11px; padding:1px 6px; border-radius:4px;">+${upgLv}강</span>` : ''}
+ </div>
+ <div style="font-size:12px; color:#ffd166; font-weight:bold;">
+ ${isShadow ? '🟣 그림자 상태' : `${'★'.repeat(starCnt)}${'☆'.repeat(3 - starCnt)} (${starCnt}성)`}
+ </div>
+ <div style="width:100%; background:rgba(15,23,42,0.75); border:1px solid rgba(255,255,255,0.18); border-radius:8px; padding:8px; font-size:10.5px; line-height:1.6; color:#e2e8f0;">
+ <div>❤️ <b>친밀도:</b> ${friendVal} / ${MAX_FRIENDSHIP} · ⚔️ <b>동행 정답:</b> ${solveCnt}문제</div>
+ <div>🖼️ <b>장착 액자:</b> ${frameObj ? `${frameObj.icon} ${frameObj.name}` : '기본 프레임'}</div>
+ </div>
+ `;
+ modal.style.display = 'flex';
+ }
+
+ function closeRankerPartnerModal() {
+ const modal = document.getElementById('ranker-partner-modal');
+ if (modal) modal.style.display = 'none';
+ }
+
+ let currentShopTab = 'candy';
 
   function switchShopTab(tab) {
  currentShopTab = tab;
@@ -13808,17 +14455,100 @@ function showToast(msg) {
  }
 
  function openSkinPreviewModal(skinId) {
- const skin = HALL_CARD_SKINS.find(s => s.skin_id === skinId);
  const modal = document.getElementById('skin-preview-modal');
  const titleEl = document.getElementById('skin-preview-title');
  const sampleEl = document.getElementById('skin-preview-sample-card');
  const metaEl = document.getElementById('skin-preview-meta');
- if (!skin || !modal || !sampleEl || !metaEl) return;
+ if (!modal || !sampleEl || !metaEl) return;
+
+ const metrics = getCosmeticUnlockMetrics(currentUser.inventory);
+
+ // 1) 대표 파트너 액자 프레임 미리보기
+ const frameObj = PARTNER_FRAME_SKINS.find(f => f.frame_id === skinId);
+ if (frameObj) {
+ const st = frameObj.checkUnlock(metrics);
+ const pId = Number(currentUser.partner_id) || 25;
+ const pBase = isGiantMonsterId(pId) ? toBaseMonsterId(pId) : Math.floor(pId);
+ const pName = getCanonicalMonsterDisplayName(pId, '피카츄');
+ const pSrc = getMonSpriteUrl(pBase);
+ const priceStr = frameObj.shopTab === 'candy'
+ ? `🍬 사탕 ${frameObj.candyCost}개`
+ : (frameObj.shopTab === 'bp'
+ ? `🏅 ${frameObj.bpCost} BP`
+ : (frameObj.shopTab === 'study'
+ ? `🪙 탐구 코인 ${frameObj.coinCost}개`
+ : `🪙 ${frameObj.coinCost}개 + 🏅 ${frameObj.bpCost} BP`));
+
+ titleEl.innerText = `🖼️ ${frameObj.name} 미리보기`;
+ sampleEl.className = `partner-frame-modal-card ${frameObj.cssClass}`;
+ sampleEl.setAttribute('data-frame-ornament', frameObj.ornament);
+ sampleEl.style.cssText = 'padding:12px; border-radius:10px; display:flex; align-items:center; justify-content:space-between; gap:10px;';
+ sampleEl.innerHTML = `
+ <div style="display:flex; align-items:center; gap:10px;">
+ <img src="${pSrc}" style="width:46px; height:46px; object-fit:contain; image-rendering:pixelated;">
+ <div>
+ <div style="font-size:12px; font-weight:bold; color:#fff;">👑 ${pName}</div>
+ <div style="font-size:9.5px; color:#fde047;">전당 파트너 박스 & 상세 카드 외곽 적용</div>
+ </div>
+ </div>
+ <span style="font-size:16px;">${frameObj.icon}</span>
+ `;
+ metaEl.innerHTML = `
+ <div>• <b>설명:</b> ${frameObj.desc}</div>
+ <div>• <b>해금 조건:</b> ${frameObj.reqText} (${st.ok ? `<b style="color:#34d399;">달성 · ${st.progress}</b>` : `<b style="color:#f87171;">미달성 · ${st.progress}</b>`})</div>
+ <div>• <b>구매 비용:</b> ${priceStr} (구매 후 <b>[🎒 가방 → ✨ 꾸미기]</b>에서 장착/해제)</div>
+ `;
+ modal.style.display = 'flex';
+ return;
+ }
+
+ // 2) 커스텀 몬스터볼 스킨 미리보기
+ const ballObj = CUSTOM_BALL_SKINS.find(b => b.ball_id === skinId);
+ if (ballObj) {
+ const st = ballObj.checkUnlock(metrics);
+ const priceStr = ballObj.shopTab === 'candy'
+ ? `🍬 사탕 ${ballObj.candyCost}개`
+ : (ballObj.shopTab === 'bp'
+ ? `🏅 ${ballObj.bpCost} BP`
+ : (ballObj.shopTab === 'study'
+ ? `🪙 탐구 코인 ${ballObj.coinCost}개`
+ : `🪙 ${ballObj.coinCost}개 + 🏅 ${ballObj.bpCost} BP`));
+
+ titleEl.innerText = `⚾ ${ballObj.name} 미리보기`;
+ sampleEl.className = 'lb-item';
+ sampleEl.removeAttribute('data-frame-ornament');
+ sampleEl.style.cssText = 'padding:12px; border-radius:10px; background:radial-gradient(circle at center, #1e293b 0%, #090d16 100%); border:2px solid #ffd166; display:flex; align-items:center; justify-content:space-between; gap:10px;';
+ sampleEl.innerHTML = `
+ <div style="display:flex; align-items:center; gap:10px;">
+ <img src="${ballObj.sprite}" style="width:48px; height:48px; object-fit:contain; filter:${ballObj.glowFilter}; animation:ballShake 0.7s infinite ease-in-out;">
+ <div>
+ <div style="font-size:12px; font-weight:bold; color:#fff;">${ballObj.name}</div>
+ <div style="font-size:9.5px; color:#93c5fd;">궤적 & 포획 폭죽: ${(ballObj.burstIcons || []).join(' ')}</div>
+ </div>
+ </div>
+ <div style="display:flex; gap:3px;">
+ ${(ballObj.trailColors || []).map(c => `<span style="width:10px; height:10px; border-radius:50%; background:${c}; box-shadow:0 0 8px ${c};"></span>`).join('')}
+ </div>
+ `;
+ metaEl.innerHTML = `
+ <div>• <b>설명:</b> ${ballObj.desc}</div>
+ <div>• <b>해금 조건:</b> ${ballObj.reqText} (${st.ok ? `<b style="color:#34d399;">달성 · ${st.progress}</b>` : `<b style="color:#f87171;">미달성 · ${st.progress}</b>`})</div>
+ <div>• <b>구매 비용:</b> ${priceStr} (기존 볼 제한 규칙 유지 · 배틀 포획 투척·폭죽 연출 적용)</div>
+ `;
+ modal.style.display = 'flex';
+ return;
+ }
+
+ // 3) 전당 카드 스킨 미리보기
+ const skin = HALL_CARD_SKINS.find(s => s.skin_id === skinId);
+ if (!skin) return;
 
  const status = getHallSkinUnlockStatus(skin);
  const condText = status.details.map(d => `${d.unit} ${d.acc}%/${status.reqAcc}%`).join(' · ');
 
  titleEl.innerText = `🎨 ${skin.name} 미리보기`;
+ sampleEl.removeAttribute('data-frame-ornament');
+ sampleEl.style.cssText = '';
  sampleEl.className = `lb-item hall-skin-card-bg ${skin.cssClass}`;
  sampleEl.innerHTML = `
  ${skin.svgPattern || ''}
@@ -13883,6 +14613,147 @@ function showToast(msg) {
  showToast(`🎨 [${skin.name}] 구매 및 전당 카드 장착 완료!`);
  }
 
+ // 🌟 대표 파트너 액자 프레임 & 커스텀 몬스터볼 스킨 공용 구매 핸들러
+ function buyCosmeticSkinItem(kind, itemId) {
+ if (!currentUser.inventory) currentUser.inventory = {};
+ const inv = currentUser.inventory;
+ const metrics = getCosmeticUnlockMetrics(inv);
+
+ const isFrame = (kind === 'frame');
+ const itemObj = isFrame
+ ? PARTNER_FRAME_SKINS.find(f => f.frame_id === itemId)
+ : CUSTOM_BALL_SKINS.find(b => b.ball_id === itemId);
+ if (!itemObj) return;
+
+ const listKey = isFrame ? 'unlocked_partner_frames' : 'unlocked_ball_skins';
+ const equipKey = isFrame ? 'equipped_partner_frame' : 'equipped_ball_skin';
+ if (!Array.isArray(inv[listKey])) inv[listKey] = [];
+
+ if (inv[listKey].includes(itemId)) {
+ showToast(`✅ 이미 [${itemObj.name}]을 보유 중입니다! ([🎒 가방 → ✨ 꾸미기]에서 장착)`);
+ return;
+ }
+
+ const st = itemObj.checkUnlock(metrics);
+ if (!st.ok) {
+ playRetroSound('wrong');
+ showToast(`🔒 해금 조건 미달! (${itemObj.reqText} · 현재 ${st.progress})`);
+ return;
+ }
+
+ if (itemObj.shopTab === 'candy') {
+ const needCandy = Number(itemObj.candyCost) || 0;
+ if ((Number(currentUser.candy_count) || 0) < needCandy) {
+ playRetroSound('wrong');
+ showToast(`🍬 사탕이 부족합니다! (${needCandy}개 필요)`);
+ return;
+ }
+ currentUser.candy_count -= needCandy;
+ } else if (itemObj.shopTab === 'bp') {
+ const needBp = Number(itemObj.bpCost) || 0;
+ if ((Number(inv.bp) || 0) < needBp) {
+ playRetroSound('wrong');
+ showToast(`🏅 BP가 부족합니다! (${needBp} BP 필요)`);
+ return;
+ }
+ inv.bp = (Number(inv.bp) || 0) - needBp;
+ } else if (itemObj.shopTab === 'study') {
+ const needCoin = Number(itemObj.coinCost) || 0;
+ if ((Number(inv.study_coins) || 0) < needCoin) {
+ playRetroSound('wrong');
+ showToast(`🪙 탐구 코인이 부족합니다! (${needCoin}개 필요)`);
+ return;
+ }
+ inv.study_coins = (Number(inv.study_coins) || 0) - needCoin;
+ } else if (itemObj.shopTab === 'dual') {
+ const needCoin = Number(itemObj.coinCost) || 0;
+ const needBp = Number(itemObj.bpCost) || 0;
+ if ((Number(inv.study_coins) || 0) < needCoin || (Number(inv.bp) || 0) < needBp) {
+ playRetroSound('wrong');
+ showToast(`🪙+🏅 재화 부족! (필요: 🪙${needCoin} + 🏅${needBp})`);
+ return;
+ }
+ inv.study_coins = (Number(inv.study_coins) || 0) - needCoin;
+ inv.bp = (Number(inv.bp) || 0) - needBp;
+ }
+
+ inv[listKey].push(itemId);
+ inv[equipKey] = itemId;
+ if (isFrame) cachedLeaderboardData = null;
+
+ playRetroSound('fanfare');
+ updateHud();
+ saveGameData();
+ openShopModal();
+ showToast(`✨ [${itemObj.name}] 구매 및 즉시 장착 완료!`);
+ }
+
+ function appendCosmeticShopCards(container, tabName, inv, metrics) {
+ const ownedFrames = Array.isArray(inv.unlocked_partner_frames) ? inv.unlocked_partner_frames : [];
+ const ownedBalls = Array.isArray(inv.unlocked_ball_skins) ? inv.unlocked_ball_skins : [];
+ const curCandy = Number(currentUser.candy_count) || 0;
+ const curBp = Number(inv.bp) || 0;
+ const curCoins = Number(inv.study_coins) || 0;
+
+ const canPay = (obj) => {
+ if (obj.shopTab === 'candy') return curCandy >= (Number(obj.candyCost) || 0);
+ if (obj.shopTab === 'bp') return curBp >= (Number(obj.bpCost) || 0);
+ if (obj.shopTab === 'study') return curCoins >= (Number(obj.coinCost) || 0);
+ return curCoins >= (Number(obj.coinCost) || 0) && curBp >= (Number(obj.bpCost) || 0);
+ };
+
+ const priceLabel = (obj) => {
+ if (obj.shopTab === 'candy') return `🍬 ${obj.candyCost}개`;
+ if (obj.shopTab === 'bp') return `🏅 ${obj.bpCost} BP`;
+ if (obj.shopTab === 'study') return `🪙 ${obj.coinCost}개`;
+ return `🪙${obj.coinCost}+🏅${obj.bpCost}`;
+ };
+
+ PARTNER_FRAME_SKINS.filter(f => f.shopTab === tabName).forEach(f => {
+ const st = f.checkUnlock(metrics);
+ const isOwned = ownedFrames.includes(f.frame_id);
+ const canBuy = !isOwned && st.ok && canPay(f);
+ const row = document.createElement('div');
+ row.className = 'shop-item-row';
+ row.innerHTML = `
+ <span style="font-size:22px;">${f.icon}</span>
+ <div class="shop-item-info">
+ <div class="shop-item-name">🖼️ ${f.name} ${st.ok ? '<span style="font-size:8.5px; color:#34d399;">[해금]</span>' : '<span style="font-size:8.5px; color:#f87171;">[잠금]</span>'}</div>
+ <div class="shop-item-desc">${f.desc}<br><span style="color:#93c5fd;">조건: ${f.reqText} (${st.progress})</span></div>
+ </div>
+ <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-end; flex-shrink:0;">
+ <button type="button" class="shop-buy-btn" style="background:#1e293b; color:#ffd166; border-color:#ffd166;" onclick="openSkinPreviewModal('${f.frame_id}')">👁️ 미리보기</button>
+ ${isOwned
+ ? `<button type="button" class="shop-buy-btn" style="background:#06d6a0; color:#111; cursor:default;" disabled>✅ 보유중</button>`
+ : `<button type="button" class="shop-buy-btn" style="background:${canBuy ? '#ffd166' : '#334155'}; color:${canBuy ? '#111' : '#94a3b8'}; cursor:${canBuy ? 'pointer' : 'not-allowed'};" ${canBuy ? '' : 'disabled'} onclick="buyCosmeticSkinItem('frame', '${f.frame_id}')">${priceLabel(f)}</button>`}
+ </div>
+ `;
+ container.appendChild(row);
+ });
+
+ CUSTOM_BALL_SKINS.filter(b => b.shopTab === tabName).forEach(b => {
+ const st = b.checkUnlock(metrics);
+ const isOwned = ownedBalls.includes(b.ball_id);
+ const canBuy = !isOwned && st.ok && canPay(b);
+ const row = document.createElement('div');
+ row.className = 'shop-item-row';
+ row.innerHTML = `
+ <img src="${b.sprite}" style="width:26px; height:26px; object-fit:contain; filter:${b.glowFilter};" alt="${b.name}">
+ <div class="shop-item-info">
+ <div class="shop-item-name">⚾ ${b.name} ${st.ok ? '<span style="font-size:8.5px; color:#34d399;">[해금]</span>' : '<span style="font-size:8.5px; color:#f87171;">[잠금]</span>'}</div>
+ <div class="shop-item-desc">${b.desc}<br><span style="color:#93c5fd;">조건: ${b.reqText} (${st.progress})</span></div>
+ </div>
+ <div style="display:flex; flex-direction:column; gap:4px; align-items:flex-end; flex-shrink:0;">
+ <button type="button" class="shop-buy-btn" style="background:#1e293b; color:#ffd166; border-color:#ffd166;" onclick="openSkinPreviewModal('${b.ball_id}')">👁️ 미리보기</button>
+ ${isOwned
+ ? `<button type="button" class="shop-buy-btn" style="background:#06d6a0; color:#111; cursor:default;" disabled>✅ 보유중</button>`
+ : `<button type="button" class="shop-buy-btn" style="background:${canBuy ? '#ffd166' : '#334155'}; color:${canBuy ? '#111' : '#94a3b8'}; cursor:${canBuy ? 'pointer' : 'not-allowed'};" ${canBuy ? '' : 'disabled'} onclick="buyCosmeticSkinItem('ball', '${b.ball_id}')">${priceLabel(b)}</button>`}
+ </div>
+ `;
+ container.appendChild(row);
+ });
+ }
+
  // 상점 열기 (🍬 사탕 상점 / 🏅 BP 명예상점 / 🪙 탐구 코인 상점 / 🪙+🏅 듀얼결제)
  function openShopModal() {
  const modal = document.getElementById('shop-modal');
@@ -13928,70 +14799,73 @@ function showToast(msg) {
  `;
  container.appendChild(row);
  });
+ appendCosmeticShopCards(container, 'dual', inv, getCosmeticUnlockMetrics(inv));
  modal.style.display = 'flex';
  return;
  }
 
-    if (currentShopTab === 'study') {
-      const curCoins = Number(inv.study_coins) || 0;
-      STUDY_SHOP_ITEMS.forEach(item => {
-        const itemIconHtml = item.sprite
-          ? `<img src="${item.sprite}" onerror="this.outerHTML='<span style=\\'font-size:22px;\\'>${item.icon || '🪙'}</span>'" style="width:26px; height:26px; object-fit:contain; image-rendering:pixelated;" alt="${item.name}">`
-          : `<span style="font-size:22px;">${item.icon || '🪙'}</span>`;
+ if (currentShopTab === 'study') {
+ const curCoins = Number(inv.study_coins) || 0;
+ STUDY_SHOP_ITEMS.forEach(item => {
+ const itemIconHtml = item.sprite
+ ? `<img src="${item.sprite}" onerror="this.outerHTML='<span style=\\'font-size:22px;\\'>${item.icon || '🪙'}</span>'" style="width:26px; height:26px; object-fit:contain; image-rendering:pixelated;" alt="${item.name}">`
+ : `<span style="font-size:22px;">${item.icon || '🪙'}</span>`;
 
-        const row = document.createElement('div');
-        row.className = 'shop-item-row';
-        row.innerHTML = `
-          ${itemIconHtml}
-          <div class="shop-item-info">
-            <div class="shop-item-name">${item.name}</div>
-            <div class="shop-item-desc">${item.desc}</div>
-          </div>
-          <button class="shop-buy-btn" style="background:#ffd166; color:#111;" onclick="buyStudyItem('${item.item_id}')">🪙 ${item.price}개</button>
-        `;
-        container.appendChild(row);
-      });
-      modal.style.display = 'flex';
-      return;
-    }
+ const row = document.createElement('div');
+ row.className = 'shop-item-row';
+ row.innerHTML = `
+ ${itemIconHtml}
+ <div class="shop-item-info">
+ <div class="shop-item-name">${item.name}</div>
+ <div class="shop-item-desc">${item.desc}</div>
+ </div>
+ <button class="shop-buy-btn" style="background:#ffd166; color:#111;" onclick="buyStudyItem('${item.item_id}')">🪙 ${item.price}개</button>
+ `;
+ container.appendChild(row);
+ });
+ appendCosmeticShopCards(container, 'study', inv, getCosmeticUnlockMetrics(inv));
+ modal.style.display = 'flex';
+ return;
+ }
 
-    const todayStr = (typeof getKSTDateStr === 'function') ? getKSTDateStr() : new Date().toISOString().slice(0, 10);
-    const poolList = Array.isArray(shopPool) ? shopPool : [...DEFAULT_SHOP_ITEMS];
+ const todayStr = (typeof getKSTDateStr === 'function') ? getKSTDateStr() : new Date().toISOString().slice(0, 10);
+ const poolList = Array.isArray(shopPool) ? shopPool : [...DEFAULT_SHOP_ITEMS];
 
-    if (currentShopTab === 'bp') {
-      BP_SHOP_ITEMS.forEach(item => {
-          const isUnlocked =
-            (item.item_id === 'bp_aura_gold' && inv.aura_gold_unlocked) ||
-            (item.item_id === 'bp_aura_rainbow' && inv.aura_rainbow_unlocked) ||
-            (item.item_id === 'bp_name_gold' && inv.rank_name_color) ||
-            (item.item_id === 'bp_fx_pack' && inv.fx_pack_unlocked) ||
-            (item.item_id === 'bp_turbo_skate' && inv.turbo_skate_unlocked);
+ if (currentShopTab === 'bp') {
+ BP_SHOP_ITEMS.forEach(item => {
+ const isUnlocked =
+ (item.item_id === 'bp_aura_gold' && inv.aura_gold_unlocked) ||
+ (item.item_id === 'bp_aura_rainbow' && inv.aura_rainbow_unlocked) ||
+ (item.item_id === 'bp_name_gold' && inv.rank_name_color) ||
+ (item.item_id === 'bp_fx_pack' && inv.fx_pack_unlocked) ||
+ (item.item_id === 'bp_turbo_skate' && inv.turbo_skate_unlocked);
 
-          let btnHtml = `<button class="shop-buy-btn" style="background:#4cc9f0; color:#111;" onclick="buyBpItem('${item.item_id}')">🏅 ${item.price} BP</button>`;
-          if (isUnlocked) {
-            btnHtml = `<button class="shop-buy-btn" style="background:#444; color:#aaa; cursor:not-allowed;" disabled>✅ 해금완료</button>`;
-          }
+ let btnHtml = `<button class="shop-buy-btn" style="background:#4cc9f0; color:#111;" onclick="buyBpItem('${item.item_id}')">🏅 ${item.price} BP</button>`;
+ if (isUnlocked) {
+ btnHtml = `<button class="shop-buy-btn" style="background:#444; color:#aaa; cursor:not-allowed;" disabled>✅ 해금완료</button>`;
+ }
 
-          // 🌟 추후 item.sprite 지정 시 미리보기 이미지를 표시하도록 슬롯 유지
-          const itemIconHtml = item.sprite
-            ? `<img src="${item.sprite}" onerror="this.outerHTML='<span style=\\'font-size:22px;\\'>${item.icon || '🏅'}</span>'" style="width:26px; height:26px; object-fit:contain; image-rendering:pixelated;" alt="${item.name}">`
-            : `<span style="font-size:22px;">${item.icon || '🏅'}</span>`;
+ // 🌟 추후 item.sprite 지정 시 미리보기 이미지를 표시하도록 슬롯 유지
+ const itemIconHtml = item.sprite
+ ? `<img src="${item.sprite}" onerror="this.outerHTML='<span style=\\'font-size:22px;\\'>${item.icon || '🏅'}</span>'" style="width:26px; height:26px; object-fit:contain; image-rendering:pixelated;" alt="${item.name}">`
+ : `<span style="font-size:22px;">${item.icon || '🏅'}</span>`;
 
-          const row = document.createElement('div');
-          row.className = 'shop-item-row';
-          row.innerHTML = `
-            ${itemIconHtml}
-            <div class="shop-item-info">
-              <div class="shop-item-name">${item.name}</div>
-              <div class="shop-item-desc">${item.desc}</div>
-            </div>
-            ${btnHtml}
-          `;
-          container.appendChild(row);
-        });
-      modal.style.display = 'flex';
-      return;
-    }
+ const row = document.createElement('div');
+ row.className = 'shop-item-row';
+ row.innerHTML = `
+ ${itemIconHtml}
+ <div class="shop-item-info">
+ <div class="shop-item-name">${item.name}</div>
+ <div class="shop-item-desc">${item.desc}</div>
+ </div>
+ ${btnHtml}
+ `;
+ container.appendChild(row);
+ });
+ appendCosmeticShopCards(container, 'bp', inv, getCosmeticUnlockMetrics(inv));
+ modal.style.display = 'flex';
+ return;
+ }
 
     // 🍬 사탕 상점 탭
     const candyCatalog = poolList.filter(s => String(s.currency || '').toLowerCase().trim() !== 'bp');
@@ -14037,20 +14911,21 @@ function showToast(msg) {
  }
 
       const row = document.createElement('div');
-      row.className = 'shop-item-row';
-      row.innerHTML = `
-        ${itemIconHtml}
-        <div class="shop-item-info">
-          <div class="shop-item-name">${item.name}${isProgressive ? ' <span style="font-size:8.5px; color:#ffb703;">[누진가]</span>' : ''}</div>
-          <div class="shop-item-desc">${item.desc}</div>
-        </div>
-        ${buyBtnHtml}
-      `;
-      container.appendChild(row);
-    });
+ row.className = 'shop-item-row';
+ row.innerHTML = `
+ ${itemIconHtml}
+ <div class="shop-item-info">
+ <div class="shop-item-name">${item.name}${isProgressive ? ' <span style="font-size:8.5px; color:#ffb703;">[누진가]</span>' : ''}</div>
+ <div class="shop-item-desc">${item.desc}</div>
+ </div>
+ ${buyBtnHtml}
+ `;
+ container.appendChild(row);
+ });
 
-    modal.style.display = 'flex';
-  }
+ appendCosmeticShopCards(container, 'candy', inv, getCosmeticUnlockMetrics(inv));
+ modal.style.display = 'flex';
+ }
 
   function closeShopModal() {
     document.getElementById('shop-modal').style.display = 'none';
@@ -14206,6 +15081,13 @@ function showToast(msg) {
  inv.equipped_hall_skin = (inv.equipped_hall_skin === cosId) ? '' : cosId;
  cachedLeaderboardData = null;
  showToast(inv.equipped_hall_skin ? "🎨 전당 카드 스킨을 장착했습니다!" : "🎨 전당 카드 스킨을 해제했습니다.");
+ } else if (cosType === 'partner_frame') {
+ inv.equipped_partner_frame = (inv.equipped_partner_frame === cosId) ? '' : cosId;
+ cachedLeaderboardData = null;
+ showToast(inv.equipped_partner_frame ? "🖼️ 대표 파트너 액자 프레임을 장착했습니다!" : "🖼️ 대표 파트너 액자 프레임을 해제했습니다.");
+ } else if (cosType === 'ball_skin') {
+ inv.equipped_ball_skin = (inv.equipped_ball_skin === cosId) ? '' : cosId;
+ showToast(inv.equipped_ball_skin ? "⚾ 커스텀 몬스터볼 스킨을 장착했습니다!" : "⚾ 커스텀 몬스터볼 스킨을 해제했습니다.");
  } else if (cosType === 'aura_gold') {
  const next = !inv.aura_gold_unlocked;
  inv.aura_gold_unlocked = next;
@@ -14259,6 +15141,36 @@ function showToast(msg) {
  name: sk.name,
  desc: "포켓기어 [🏆 전당] 리그 TOP 10 카드 배경 스킨",
  equipped: inv.equipped_hall_skin === sk.skin_id,
+ canPreviewSkin: true
+ });
+ }
+ });
+ const unlockedFrames = Array.isArray(inv.unlocked_partner_frames) ? inv.unlocked_partner_frames : [];
+ unlockedFrames.forEach(fid => {
+ const fr = PARTNER_FRAME_SKINS.find(x => x.frame_id === fid);
+ if (fr) {
+ cosmetics.push({
+ type: 'partner_frame',
+ id: fr.frame_id,
+ icon: fr.icon,
+ name: `🖼️ ${fr.name}`,
+ desc: "전당 파트너 박스 & 상세 카드 외곽 액자 프레임",
+ equipped: inv.equipped_partner_frame === fr.frame_id,
+ canPreviewSkin: true
+ });
+ }
+ });
+ const unlockedBalls = Array.isArray(inv.unlocked_ball_skins) ? inv.unlocked_ball_skins : [];
+ unlockedBalls.forEach(bid => {
+ const bl = CUSTOM_BALL_SKINS.find(x => x.ball_id === bid);
+ if (bl) {
+ cosmetics.push({
+ type: 'ball_skin',
+ id: bl.ball_id,
+ icon: bl.icon,
+ name: `⚾ ${bl.name}`,
+ desc: "배틀 포획 투척 궤적 & 폭죽 파티클 커스텀 볼",
+ equipped: inv.equipped_ball_skin === bl.ball_id,
  canPreviewSkin: true
  });
  }
@@ -14336,7 +15248,10 @@ function showToast(msg) {
  'bp', 'bt_best_streak', 'shiny_buy_cnt', 'giant_shiny_buy_cnt',
  'rainbow_incense', 'streak_days', 'daily_solves', 'daily_corrects',
  'study_coins', 'daily_drill_count', 'unowned_compass_active', 'reserved_100k_id',
- 'bp_aura_gold', 'bp_aura_rainbow', 'daily_drill_set_coin_date', 'patch_reward_date'
+ 'bp_aura_gold', 'bp_aura_rainbow', 'daily_drill_set_coin_date', 'patch_reward_date',
+ 'excellent_catch_count', 'cipher_correct_count', 'heatmap_retry_count',
+ 'ta_total_correct', 'ta_clean_completes', 'fever_count',
+ 'five_day_bonus_count', 'star3_promo_count', 'cipher_set_count', 'ta_weak_10plus_completes'
  ];
  const ownedKeys = Object.keys(currentUser.inventory || {}).filter(
  k => !sysNumKeys.includes(k) && typeof currentUser.inventory[k] === 'number' && currentUser.inventory[k] > 0
@@ -15643,28 +16558,27 @@ function evaluateQuest(q) {
 
 // 🌟 거대 포켓몬(10000+) 중 이로치 변색 개체 수 계산
 function getGiantShinyCount() {
-  const inv = currentUser.inventory || {};
-  const gShinies = inv.giant_shinies || {};
-  const captured = Array.isArray(currentUser.captured_ids) ? currentUser.captured_ids.map(Number) : [];
-  const matchedIds = new Set();
+ const inv = currentUser.inventory || {};
+ const gShinies = inv.giant_shinies || {};
+ const captured = Array.isArray(currentUser.captured_ids) ? currentUser.captured_ids.map(Number) : [];
+ const matchedIds = new Set();
 
-  Object.keys(gShinies).forEach(k => {
-    const gId = Number(k);
-    if (Number(gShinies[k]) > 0 && captured.includes(gId)) {
-      matchedIds.add(gId);
-    }
-  });
+ Object.keys(gShinies).forEach(k => {
+ const gId = Number(k);
+ if (isGiantMonsterId(gId) && Number(gShinies[k]) > 0 && captured.some(c => Math.floor(c) === Math.floor(gId))) {
+ matchedIds.add(Math.floor(gId));
+ }
+ });
 
-  captured.forEach(cid => {
-    if (cid >= 10000) {
-      const dec = Math.round((cid - Math.floor(cid)) * 10);
-      if (dec > 0) matchedIds.add(Math.floor(cid));
-    }
-  });
+ captured.forEach(cid => {
+ if (isGiantMonsterId(cid)) {
+ const dec = Math.round((cid - Math.floor(cid)) * 10);
+ if (dec > 0) matchedIds.add(Math.floor(cid));
+ }
+ });
 
-  return matchedIds.size;
+ return matchedIds.size;
 }
-
 // 🌟 비밀 퀘스트 전용 조건(catch_100k, giant_shiny) 평가
 function evaluateSecretQuestTarget(q) {
   const tType = String((q && q.target_type) || '').trim().toLowerCase();
